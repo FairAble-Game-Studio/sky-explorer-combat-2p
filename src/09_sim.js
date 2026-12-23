@@ -153,7 +153,7 @@ function takePax(i, n) { const q = G.grp[i]; if (!q) return; q.n = Math.max(0, q
 function useOf(p) {
   if (!p.foot || p.dead > 0) return null; const s = W.siteAt(p.x, p.z); if (!s) return null; for (const q of s.shops) if (Math.hypot(q.x - p.x, q.z - p.z) < q.r && Math.abs(p.y - s.h) < 4) return { k: 'shop', q, t: SHOPS[q.k].n.split(' ')[0] + ' เข้าร้าน' };
   if (s.lift) { if (Math.hypot(s.lift.x - p.x, s.lift.z - p.z) < 5 && p.y < s.h + 4) return { k: 'up', s, t: '🛗 ขึ้นหอ' }; if (Math.hypot(s.lift.tx - p.x, s.lift.tz - p.z) < 12 && p.y > s.h + 30) return { k: 'down', s, t: '🛗 ลงหอ' }; }
-  if (G.gm !== 1) { const q = G.grp[s.i]; if (q && q.n > 0 && Math.hypot(s.gate.x - p.x, s.gate.z - p.z) < 17) return { k: 'pax', s, q, t: '👋 เรียกผู้โดยสาร' }; } return null;
+  if (G.gm !== 1) { const q = G.grp[s.i]; if (q && q.n > 0 && Math.hypot(s.gate.x - p.x, s.gate.z - p.z) < 27) return { k: 'pax', s, q, t: '👋 เรียกผู้โดยสาร' }; } return null;
 }
 function doUse(p) {
   const u = useOf(p); if (!u) return; if (u.k === 'shop') { if (SHOPS[u.q.k].w && !armed()) { say(p, '🕊️ โหมดผู้โดยสาร ร้านอาวุธปิดนะ ไปร้านอื่นกัน', 2.2); return; } p.shop = u.q.k; sfx.click(); }
