@@ -147,6 +147,29 @@ body.land:not(.split) .msg{top:20%}body.land:not(.split) .warn{top:12%}
 .bm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;background:#0b2236;border:3px solid #dfeaf5;border-radius:16px;overflow:hidden;width:min(94vw,94%,var(--m));}.bm canvas{width:100%;display:block}.bm button{position:absolute;right:5px;top:5px;width:44px;height:44px;border-radius:12px;background:#b3302c;font-weight:900;font-size:18px}.bm p{position:absolute;left:8px;top:6px;margin:0;font-weight:900;font-size:13px;background:#04101ccc;border-radius:8px;padding:3px 8px;pointer-events:none}
 .pane{--m:92vh}body.split:not(.land) .pane{--m:46vh}
 #play{display:none}body.play #play{display:block}
+/* beginner tutorial */
+#bTut{width:100%;padding:9px 6px;border-radius:14px;font-weight:900;font-size:17px;color:#1b1b1b;background:linear-gradient(90deg,#ffd21f,#ff9f1c,#ffd21f);background-size:200% 100%;box-shadow:0 0 0 3px #fff6,0 4px 14px #0006;animation:tutBtn 1.6s ease-in-out infinite}
+#bTut small{display:block;font-size:11px;font-weight:800;opacity:.85}
+@keyframes tutBtn{0%,100%{background-position:0 50%;}50%{background-position:100% 50%}}
+body.land #bTut{padding:6px 4px;font-size:15.5px}
+#tut{position:fixed;left:50%;top:calc(146px + env(safe-area-inset-top));transform:translateX(-50%);width:min(94vw,470px);z-index:45;pointer-events:none}
+body.split #tut{width:min(48vw,440px)}
+#tutCard{background:rgba(8,22,38,.9);border:3px solid #ffd21f;border-radius:16px;padding:6px 9px 8px;box-shadow:0 6px 20px #0008;text-align:center}
+#tutTop{display:flex;align-items:center;gap:6px}
+#tutStep{font-size:13px;font-weight:900;color:#ffd21f;white-space:nowrap}
+#tutDots{flex:1;display:flex;gap:4px;justify-content:center}
+#tutDots i{width:9px;height:9px;border-radius:50%;background:#ffffff3a;display:block}
+#tutDots i.ok{background:#3ddc97}#tutDots i.cur{background:#ffd21f;box-shadow:0 0 8px #ffd21f}
+#tut button{pointer-events:auto;border-radius:10px;padding:5px 8px;font-weight:900;font-size:12px;background:#21507e;color:#fff;white-space:nowrap}
+#tutExit{background:#a83232}
+#tutBar{height:6px;border-radius:3px;background:#ffffff26;overflow:hidden;margin:5px 0 4px}#tutBar u{display:block;height:100%;background:linear-gradient(90deg,#3ddc97,#ffd21f);transition:width .4s}
+#tutTitle{font-size:17px;font-weight:900;line-height:1.2}
+#tutText{font-size:13.5px;font-weight:700;line-height:1.3;color:#eaf4ff}#tutText b{color:#ffe14a}
+body.land #tut{top:calc(4px + env(safe-area-inset-top));width:min(50vw,520px)}body.split #tut{top:calc(4px + env(safe-area-inset-top))}body.split #tutTitle{font-size:14px}body.split #tutText{font-size:11.5px}
+body.land #tutTitle{font-size:15.5px}body.land #tutText{font-size:12.5px}
+.tutHL{animation:tutHL .55s ease-in-out infinite alternate!important;outline:4px solid #ffe14a!important;outline-offset:2px;z-index:4}
+@keyframes tutHL{from{box-shadow:0 0 0 4px #ffe14a99,0 0 14px #ffd21f;filter:brightness(1.15)}to{box-shadow:0 0 0 12px #ffe14a33,0 0 34px 8px #ffd21f;filter:brightness(1.6)}}
+#tutDone{z-index:60}#tutDone h2{margin:0;font-size:22px;color:#ffd21f}
 </style>
 </head>
 <body>

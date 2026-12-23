@@ -47,7 +47,7 @@ function startGame(mode) {
 }
 let wl = null; function wakeLock() { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then((l) => { wl = l; }).catch(() => {}); } catch (e) {} } document.addEventListener('visibilitychange', () => { if (!document.hidden && G.state === 'play') wakeLock(); });
 function backToLobby() { clearGame(); NET.started = false; openLobby(''); }
-function goMenu(keep) { if (NET.want && NET.code && !keep) { netSend({ t: 'bye' }); clearRJ(); } netClose(); clearGame(); G.online = false; G.mode = '1p'; G.paused = false; G.state = 'menu'; document.body.classList.remove('play', 'split', 'online', 'p2flip'); show(null); $('menu').classList.remove('hidden'); if (wl) { wl.release().catch(() => {}); wl = null; } pvKey = ''; renderMenu(); renderRJ(''); preview(); }
+function goMenu(keep) { if (TUT.on) tutStop(false, true); if (NET.want && NET.code && !keep) { netSend({ t: 'bye' }); clearRJ(); } netClose(); clearGame(); G.online = false; G.mode = '1p'; G.paused = false; G.state = 'menu'; document.body.classList.remove('play', 'split', 'online', 'p2flip'); show(null); $('menu').classList.remove('hidden'); if (wl) { wl.release().catch(() => {}); wl = null; } pvKey = ''; renderMenu(); renderRJ(''); preview(); }
 
 // ======================= CAMERAS / RENDER =======================
 const cams = [0, 1].map(() => new THREE.PerspectiveCamera(60, 1, 0.6, 9000)); let VW = 1, VH = 1;
@@ -86,15 +86,15 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = clamp((now - last) / 1000, 0.001, 0.15); last = now; const run = G.state !== 'play' || G.online || !G.paused; if (run) G.t += dt;
   if (G.state !== 'play') { drain(); thumbStep(); W.tick(G.t); tickParts(dt); crowd(dt); render(dt); engineAudio(dt); return; }
   drain(); if (G.state !== 'play') return; const L = locals();
-  if (run) { L.forEach((p, i) => readInput(p, i)); for (const p of L) stepLocal(p, dt); if (G.ai) aiTick(G.ai, dt); for (const p of G.P) if (!p.local) remoteStep(p, dt); enemyTick(dt); tickShots(dt); tickMs(dt); tickNuke(dt); groupTick(dt); boardsTick(); W.tick(G.t); crowd(dt); tickPuffs(dt); tickParts(dt); }
+  if (run) { L.forEach((p, i) => readInput(p, i)); for (const p of L) stepLocal(p, dt); if (G.ai) aiTick(G.ai, dt); for (const p of G.P) if (!p.local) remoteStep(p, dt); enemyTick(dt); tickShots(dt); tickMs(dt); tickNuke(dt); groupTick(dt); boardsTick(); W.tick(G.t); crowd(dt); tickPuffs(dt); tickParts(dt); if (TUT.on) tutTick(dt); }
   for (const p of G.P) syncVis(p, run ? dt : 0); netTick(dt); if (LOG.on) LOG.a.push([now, ...G.P.flatMap((p) => [p.slot, p.x, p.y, p.z, p.vx, p.vz])]); const fl = Math.min(0.85, G.flash); if (fl !== G.fl0) { G.fl0 = fl; $('flash').style.opacity = fl; }
   render(dt); hudT += dt; if (hudT > 0.045) { hudT = 0; mapN++; L.forEach((p, i) => { if (PANES[i]) hud(PANES[i], p); }); } engineAudio(dt);
 }
-makePane(0); makePane(1); muteUI(); G.map = S.map; loadMap(S.map); buildSpares(); initGroups(); resize(); renderMenu(); preview(); renderRJ('');
+makePane(0); makePane(1); muteUI(); G.map = S.map; loadMap(S.map); buildSpares(); initGroups(); resize(); renderMenu(); preview(); renderRJ(''); tutInit();
 { const q = new URLSearchParams(location.search), r = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (r.length === 4) { $('codeIn').value = r; show('joinOv'); } bootRejoin(r.length === 4 ? r : ''); }
 if (location.protocol !== 'file:') { $('mf').href = 'manifest.json'; if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {}); } else $('mf').remove();
 requestAnimationFrame(frame);
-window.__sky = { NKF, G, S, NET, PANES, LOG, AIR, PIL, MAPS, BL, MS, cams, renderer, spawnAt, setCraft, killEn, setGm, navOf, useOf, boardable, startGame, makeRoom, joinRoom, hostStart, goMenu, refit, ER: [], get EN() { return EN; }, get W() { return W; }, get SPARE() { return SPARE; }, get thumbs() { return thI; }, st: () => G.P.map((p) => ({ slot: p.slot, ac: p.ac, foot: p.foot, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw, camYaw: p.camYaw, pitch: p.pitch, roll: p.roll, spd: p.spd, thr: p.thr, gnd: p.gnd, agl: p.agl, hp: p.hp, fuel: p.fuel, pax: p.pax.length, fol: p.fol.length, score: p.score, kills: p.kills, deliv: p.deliv, caps: p.caps, am: p.am, amF: p.amF, mi: p.mi, nk: p.nk, co: p.sv.co, shop: p.shop, dead: p.dead, msg: p.msgT > 0 ? p.msg : '' })) };
+window.__sky = { TUT, tutNext, startTutorial, NKF, G, S, NET, PANES, LOG, AIR, PIL, MAPS, BL, MS, cams, renderer, spawnAt, setCraft, killEn, setGm, navOf, useOf, boardable, startGame, makeRoom, joinRoom, hostStart, goMenu, refit, ER: [], get EN() { return EN; }, get W() { return W; }, get SPARE() { return SPARE; }, get thumbs() { return thI; }, st: () => G.P.map((p) => ({ slot: p.slot, ac: p.ac, foot: p.foot, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw, camYaw: p.camYaw, pitch: p.pitch, roll: p.roll, spd: p.spd, thr: p.thr, gnd: p.gnd, agl: p.agl, hp: p.hp, fuel: p.fuel, pax: p.pax.length, fol: p.fol.length, score: p.score, kills: p.kills, deliv: p.deliv, caps: p.caps, am: p.am, amF: p.amF, mi: p.mi, nk: p.nk, co: p.sv.co, shop: p.shop, dead: p.dead, msg: p.msgT > 0 ? p.msg : '' })) };
 </script>
 </body>
 </html>
