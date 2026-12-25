@@ -27,4 +27,11 @@ const sfx = {
   chime() { [784, 988, 1175].forEach((f, i) => tone(f, 0.24, 'sine', 0.24, 0, i * 0.09)); }, fuel() { tone(520, 0.08, 'sine', 0.13, 700); }, ring(n) { tone(660 + n * 45, 0.16, 'triangle', 0.3); tone(990 + n * 60, 0.26, 'sine', 0.25, 0, 0.07); },
   winch() { tone(240, 0.1, 'sawtooth', 0.09, 280); }, pick() { [523, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.3, 0, i * 0.08)); }, win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.26, 'triangle', 0.3, 0, i * 0.11)); },
   warn(w) { if (w === 'LOW FUEL') { tone(880, 0.12, 'square', 0.1); tone(880, 0.12, 'square', 0.1, 0, 0.2); } else { tone(1250, 0.13, 'square', 0.12); tone(940, 0.13, 'square', 0.12, 0, 0.15); } },
+  fanfare(big) { const seq = big ? [523, 659, 784, 1046, 784, 1046, 1318, 1568] : [659, 784, 988, 1318]; seq.forEach((f, i) => { tone(f, 0.28, 'triangle', 0.32, 0, i * 0.1); tone(f / 2, 0.3, 'square', 0.08, 0, i * 0.1); }); if (big) [0.9, 1.25].forEach((d) => { noise(0.5, 0.35, 3000, 'highpass'); tone(120, 0.4, 'sine', 0.4, 50, d); }); },
+  alarm() { [0, 0.22, 0.44].forEach((d) => { tone(620, 0.18, 'sawtooth', 0.16, 880, d); }); },
+  marker() { tone(2400, 0.05, 'square', 0.09, 1800); tone(120, 0.12, 'sine', 0.22, 60); },
+  bass() { tone(70, 1.4, 'sine', 0.7, 24); noise(1.2, 0.6, 300); },
+  sonic() { noise(0.45, 0.5, 1800, 'bandpass'); tone(160, 0.35, 'sine', 0.35, 50); },
+  burn() { noise(0.25, 0.12, 900, 'bandpass'); },
+  fw() { noise(0.35, 0.3, 2400, 'highpass'); tone(180, 0.25, 'sine', 0.25, 70); },
 };

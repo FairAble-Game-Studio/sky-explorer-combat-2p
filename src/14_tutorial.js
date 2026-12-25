@@ -29,7 +29,7 @@ function tutInit() {
 const tutSite = () => W.sites.find((s) => !s.cv && s.gate && s.shops && s.shops.length > 2) || W.sites[0];
 const tutLP = (s, lx, lz) => { const q = s.L.p(lx, lz); return { x: q[0], z: q[1] }; };
 const tutLoc = (s, x, z) => s.rot ? [z - s.z, s.x - x] : [x - s.x, z - s.z];
-const tutInTerm = (s, p) => { if (!s.gate) return Math.hypot(p.x - s.enter.x, p.z - s.enter.z) < 6; const L = tutLoc(s, p.x, p.z); return L[0] > 197 && L[0] < 258 && Math.abs(L[1]) < 79; };
+const tutInTerm = (s, p) => { if (!s.gate) return Math.hypot(p.x - s.enter.x, p.z - s.enter.z) < 6; const L = tutLoc(s, p.x, p.z); return L[0] > 186 && L[0] < 338 && Math.abs(L[1]) < 105; };
 function tutRing(x, y, z, yaw, r) {
   const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.075, 10, 56), new THREE.MeshBasicMaterial({ color: 0x35e8ff, transparent: true, opacity: 0.95, fog: false })));
   g.add(glow(0x6ff0ff, r * 2.6)); g.position.set(x, y, z); g.rotation.y = -yaw; scene.add(g); return { g, m: g.children[0], x, y, z, yaw, r, ok: false, pd: null };

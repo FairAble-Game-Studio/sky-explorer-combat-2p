@@ -96,6 +96,8 @@ function onMsg(m, at) {
     if (t === 'tk' && NET.isHost) { takePax(m.i | 0, clamp(m.n | 0, 0, 24)); return; }
     if (t === 'cap' && NET.isHost) { capture(m.i | 0, ci(m.s, 4)); return; }
     if (t === 'capd') { onCapture(m.i | 0, m.by); return; }
+    if (t === 'wvq' && NET.isHost) { if (waveHeld()) launchWave(true); return; }
+    if (t === 'wv' && !NET.isHost) { const nw = clamp(m.w | 0, 1, 9999); if (nw > (G.wave || 1)) { G.wave = nw; G.waveT = 0; waveAnnounce(); } return; }
   }
   if (t === 'tm' && NET.isHost) { const r = NET.ros.find((q) => q.id === m.from); if (r) { r.tm = m.tm ? 1 : 0; sendLobby(); if (G.state === 'lobby') renderLobby(); } return; }
   if (NET.isHost) {
@@ -110,8 +112,8 @@ function onMsg(m, at) {
   }
   if (t === 'bye') dropPlayer(m.from, !!m.tmp);
 }
-function worldMsg() { return { gm: G.gm, g: G.grp.map((q) => [q.n, q.d]), f: W.forts.map((f) => f.own), a: EN.map((e) => e.dead ? 0 : 1).join('') }; }
-function applyWorld(w) { if (!w || !W) return; const gm = ci(w.gm, 3); if (gm !== G.gm) setGm(gm); if (Array.isArray(w.g)) w.g.forEach((a, i) => { if (!num(a, 2) || i >= W.sites.length) return; const o = G.grp[i]; if (o && G.hold[i] > G.t && a[0] > o.n) return; G.grp[i] = { n: clamp(a[0] | 0, 0, 24), d: ci(a[1], W.sites.length), w: 0 }; }); if (Array.isArray(w.f)) w.f.forEach((v, i) => { const f = W.forts[i]; if (f) f.own = clamp(v | 0, 0, 2); }); if (typeof w.a === 'string') for (let i = 0; i < EN.length; i++) { const e = EN[i], on = w.a[i] === '1'; if (on && e.dead) { e.dead = 0; e.hp = ET[e.ty].hp; e.nx = null; if (e.ty > 1) { e.x = e.hx; e.y = e.hy; e.z = e.hz; } } else if (!on && !e.dead) { e.dead = 60; if (e.m) e.m.visible = false; } } }
+function worldMsg() { return { gm: G.gm, g: G.grp.map((q) => [q.n, q.d]), f: W.forts.map((f) => f.own), wv: G.wave || 1, wt: Math.max(0, Math.round((G.waveT || 0) * 10) / 10), a: EN.map((e) => e.dead ? 0 : 1).join('') }; }
+function applyWorld(w) { if (!w || !W) return; const gm = ci(w.gm, 3); if (gm !== G.gm) setGm(gm); if (Array.isArray(w.g)) w.g.forEach((a, i) => { if (!num(a, 2) || i >= W.sites.length) return; const o = G.grp[i]; if (o && G.hold[i] > G.t && a[0] > o.n) return; G.grp[i] = { n: clamp(a[0] | 0, 0, 24), d: ci(a[1], W.sites.length), w: 0 }; }); if (Array.isArray(w.f)) w.f.forEach((v, i) => { const f = W.forts[i]; if (f) f.own = clamp(v | 0, 0, 2); }); if (w.wv != null && !NET.isHost) { const nw = clamp(w.wv | 0, 1, 9999); if (nw > (G.wave || 1)) { G.wave = nw; G.waveT = 0; waveAnnounce(); } else if (nw < (G.wave || 1)) G.wave = nw; } if (w.wt != null && !NET.isHost) { if (w.wt > 0 && !(G.waveT > 0)) G.waveT = w.wt; else if (!(w.wt > 0)) G.waveT = 0; else G.waveT = w.wt; } if (typeof w.a === 'string') for (let i = 0; i < EN.length; i++) { const e = EN[i], on = w.a[i] === '1'; if (on && e.dead) { e.dead = 0; e.hp = ET[e.ty].hp; e.nx = null; if (e.ty > 1) { e.x = e.hx; e.y = e.hy; e.z = e.hz; } } else if (!on && !e.dead) { e.dead = 60; if (e.m) e.m.visible = false; } } }
 // ---- state snapshots: 15 Hz, only my own player; nobody else ever moves me ----
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 function sendState(p) { const m = { t: 's', s: p.slot, ts: Math.round(performance.now()), m: p.foot ? 1 : 0, ac: p.ac, a: [r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), r3(p.yaw), r3(p.pitch), r3(p.roll), r2(p.thr)], g: p.gnd ? 1 : 0, d: p.dead > 0 ? 1 : 0, f: p.shoot ? 1 : 0, sc: p.score, k: p.kills, px: p.pax, fo: p.fol, l: lockCode(p.lock), hp: Math.round(p.hp), mh: Math.round(mxHp(p)), tm: p.team | 0, v: [p.sv.paint, p.sv.trail, p.sv.crown, p.sv.jet, p.in.boost ? 1 : 0], n: TAB }; if (p.foot && p.cr) m.c = [r2(p.cr.x), r2(p.cr.y), r2(p.cr.z), r3(p.cr.yaw)]; netSend(m); }

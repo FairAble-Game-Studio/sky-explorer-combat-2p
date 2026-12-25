@@ -61,10 +61,48 @@ function hurtEn(e, d, slot) { if (e.dead) return; if (isHost()) { e.hp -= d; if 
 function killEn(e, slot, nk) { if (e.dead) return; onKill(e, slot, nk); if (G.online && isHost()) netSend({ t: 'kill', id: e.id, by: slot, nk: nk ? 1 : 0 }); }
 function onKill(e, slot, nk) {
   if (e.dead) return; e.dead = e.ty < 2 ? 14 + Math.random() * 10 : e.ty === 3 ? 100 : e.ty === 5 ? 45 : 150; e.hp = 0; if (e.m) e.m.visible = false; if (!nk || nearCam(e.x, e.z) < 1200) explode(e.x, aimY(e), e.z, [2, 2, 2, 6, 3, 0.5, 0.7][e.ty]); if (e.ty === 3) for (let i = -1; i <= 1; i++) explode(e.x + Math.sin(e.yaw) * i * 35, 10, e.z - Math.cos(e.yaw) * i * 35, 3.5);
-  const p = G.P.find((q) => q.slot === slot && q.local); if (p) { const T = ET[e.ty]; if (e.ty !== 6) p.kills++; reward(p, T.s, T.co); pop(p, '💥 ' + T.n + ' +' + T.s, 'r'); if (e.ty === 6) { p.amF = mxAmF(p); p.hp = Math.min(mxHp(p), p.hp + 30); pop(p, '🎁 กระสุน + ❤️'); } }
+  const p = G.P.find((q) => q.slot === slot && q.local); if (p) { const T = ET[e.ty]; if (e.ty !== 6) p.kills++; reward(p, Math.round(T.s * waveR()), Math.round(T.co * waveR())); pop(p, '💥 ' + T.n + ' +' + T.s, 'r'); if (e.ty === 6) { p.amF = mxAmF(p); p.hp = Math.min(mxHp(p), p.hp + 30); pop(p, '🎁 กระสุน + ❤️'); } }
 }
 function capture(i, slot) { onCapture(i, slot); if (G.online) { netSend({ t: 'capd', i, by: slot }); NET.dirty = true; } }
-function onCapture(i, slot) { const f = W.forts[i]; if (!f) return; const cap = G.P.find((q) => q.slot === slot), ct = cap ? (cap.team | 0) : defTeam(slot); const want = G.pvp ? ct + 1 : 1; if (f.own === want) return; const prev = f.own; f.own = want; f.ownT = 0; setDefenders(f); for (const e of EN) if (e.f === f && e.ty > 1 && e.ty !== 5) puff(e.x, e.y + 3, e.z, 2, 14, 0.8, want === 2 ? 0xff8080 : 0x80c0ff); f.pvpVis = null; burst(f.flag.x, f.h + 12, f.flag.z, [0x40a0ff, 0xffffff, 0xffd54f], 60, 26, 2); for (const p of locals()) { if (p.slot === slot) { p.caps++; reward(p, 1000, 100); pop(p, '🚩 ยึดฐานสำเร็จ +1000'); pop(p, '+100 🪙'); } say(p, !G.pvp ? '🚩 ยึด ' + f.n + ' ได้แล้ว!!' : prev ? '🚩 ' + TEAM_EM[ct] + ' ' + TEAM_N[ct] + 'ชิง ' + f.n + (ct === (p.team | 0) ? ' คืนได้แล้ว!' : ' ไปแล้ว!') : '🚩 ' + TEAM_EM[ct] + ' ' + TEAM_N[ct] + ' ยึด ' + f.n + ' ได้แล้ว!!', 3, G.pvp && ct !== (p.team | 0) ? 'bad' : 'ok'); } sfx.win(); if (W.forts.every((q) => q.own === want)) for (const p of locals()) { say(p, '🏆 ชนะสงคราม! ยึดได้ครบทุกฐาน!', 5, 'ok'); burst(p.x, p.y + 14, p.z, [0xff5a7a, 0xffd54f, 0x7dff9a, 0x80d8ff], 80, 40, 2.6); } }
+function onCapture(i, slot) { const f = W.forts[i]; if (!f) return; const cap = G.P.find((q) => q.slot === slot), ct = cap ? (cap.team | 0) : defTeam(slot); const want = G.pvp ? ct + 1 : 1; if (f.own === want) return; const prev = f.own; f.own = want; f.ownT = 0; setDefenders(f); for (const e of EN) if (e.f === f && e.ty > 1 && e.ty !== 5) puff(e.x, e.y + 3, e.z, 2, 14, 0.8, want === 2 ? 0xff8080 : 0x80c0ff); f.pvpVis = null; burst(f.flag.x, f.h + 12, f.flag.z, [0x40a0ff, 0xffffff, 0xffd54f], 60, 26, 2); for (const p of locals()) { if (p.slot === slot) { p.caps++; const wr = waveR(), rs = Math.round(1000 * wr), rc = Math.round(100 * wr); reward(p, rs, rc); pop(p, '🚩 ยึดฐานสำเร็จ +' + rs); pop(p, '+' + rc + ' 🪙'); } say(p, !G.pvp ? '🚩 ยึด ' + f.n + ' ได้แล้ว!!' : prev ? '🚩 ' + TEAM_EM[ct] + ' ' + TEAM_N[ct] + 'ชิง ' + f.n + (ct === (p.team | 0) ? ' คืนได้แล้ว!' : ' ไปแล้ว!') : '🚩 ' + TEAM_EM[ct] + ' ' + TEAM_N[ct] + ' ยึด ' + f.n + ' ได้แล้ว!!', 3, G.pvp && ct !== (p.team | 0) ? 'bad' : 'ok'); } sfx.win(); if (W.forts.every((q) => q.own === want)) waveCleared(want); else if (typeof fxCapture === 'function') fxCapture(f); }
+
+// ---- VG-19: endless enemy base waves (เวฟ 1, 2, 3 ...) ----
+const WAVE_WAIT = 10;
+const waveK = () => Math.min(2.5, 1 + 0.12 * ((G.wave || 1) - 1)), waveR = () => 1 + 0.15 * ((G.wave || 1) - 1);
+function waveCleared(want) {
+  const wv = G.wave || 1, bonus = Math.round(1500 * waveR());
+  for (const p of locals()) { reward(p, bonus, Math.round(100 * waveR())); say(p, '🏆 ชนะเวฟ ' + wv + '! ยึดครบทุกฐานแล้ว! +' + bonus + ' คะแนน', 5, 'ok'); burst(p.x, p.y + 14, p.z, [0xff5a7a, 0xffd54f, 0x7dff9a, 0x80d8ff], 80, 40, 2.6); }
+  if (typeof fxVictory === 'function') fxVictory();
+  G.waveT = WAVE_WAIT; G.waveBy = want;
+}
+function waveHeld() { if (!W || !W.forts.length || !armed()) return 0; const v = W.forts[0].own; return v && W.forts.every((q) => q.own === v) ? v : 0; }
+function launchWave(manual) {
+  if (!W || G.state !== 'play') return;
+  if (G.online && !NET.isHost) { netSend({ t: 'wvq' }); return; }
+  if (!waveHeld()) { G.waveT = 0; return; }
+  G.wave = (G.wave || 1) + 1; G.waveT = 0;
+  for (const f of W.forts) reopen(f, true);
+  const k = waveK();
+  for (const e of EN) { if (e.ty < 2 || e.ty === 3) { e.dead = 0; revive(e); } e.hp = Math.round(ET[e.ty].hp * k); e.mx = e.hp; }
+  waveAnnounce();
+  if (G.online) { netSend({ t: 'wv', w: G.wave }); NET.dirty = true; }
+}
+function waveAnnounce() { for (const p of locals()) { say(p, '🚨 เวฟ ' + G.wave + ' มาแล้ว! กองทัพศัตรูสร้างฐานใหม่บุกยึดคืน!', 4.5, 'bad'); burst(p.x, p.y + 10, p.z, [0xff4040, 0xffa000, 0xffffff], 50, 30, 1.6); } if (sfx.alarm) sfx.alarm(); }
+function waveTick(dt) {
+  if (!W || G.state !== 'play') return;
+  if (!G.wave) G.wave = 1;
+  if (G.waveT > 0) { if (!waveHeld()) { G.waveT = 0; return; } if (isHost()) { G.waveT -= dt; if (G.waveT <= 0) launchWave(); } else G.waveT = Math.max(0.05, G.waveT - dt); }
+  waveHud();
+}
+function waveHud() {
+  if (!W) return; const on = armed() && G.state === 'play', held = waveHeld(), n = W.forts.length, cap = W.forts.filter((f) => f.own).length;
+  locals().forEach((p, i) => { const P = PANES[i]; if (!P || !P.d) return;
+    let b = P.d.querySelector('.waveBadge'); if (!b) { b = document.createElement('div'); b.className = 'waveBadge'; b.style.cssText = 'position:absolute;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);z-index:5;font:900 13px Tahoma,sans-serif;color:#fff;background:#0b1a2acc;border:2px solid #ffd54f;border-radius:999px;padding:4px 12px;pointer-events:none;white-space:nowrap'; P.d.appendChild(b); }
+    let w = P.d.querySelector('.waveBtn'); if (!w) { w = document.createElement('button'); w.className = 'waveBtn'; w.style.cssText = 'position:absolute;left:50%;top:calc(36px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;font:900 15px Tahoma,sans-serif;color:#fff;border:3px solid #fff;border-radius:14px;padding:8px 14px;background:linear-gradient(180deg,#ff5a5a,#c62828);box-shadow:0 4px 0 #7f1414;pointer-events:auto;touch-action:manipulation;white-space:nowrap'; w.textContent = '🚨 เรียกเวฟใหม่เลย'; const go = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (waveHeld()) launchWave(true); }; w.addEventListener('pointerdown', go); P.d.appendChild(w); }
+    b.style.display = on ? '' : 'none'; w.style.display = on && held && G.waveT > 0 ? '' : 'none';
+    const txt = '🌊 เวฟ ' + (G.wave || 1) + ' · ฐาน ' + cap + '/' + n + (held && G.waveT > 0 ? ' · เวฟใหม่ใน ' + Math.ceil(G.waveT) + ' วิ' : ''); if (b.textContent !== txt) b.textContent = txt;
+  });
+}
 
 // ---- player weapons ----
 const LOCK = {};
@@ -77,12 +115,12 @@ function fireGun(p, dt) {
   if (p.rl > 0 || p.am <= 0) { p.shoot = 0; return; } p.am--; p.gunT = 0.085 / (1 + p.sv.rapid * 0.28); p.shoot = 1; airShot(p, true); sfx.gun();
 }
 function airShot(p, real) { // two tracers converging on whatever the nose points at
-  const cp = Math.cos(p.pitch), hd = p.A.k === 'h'; let dx = Math.sin(p.yaw) * cp, dy = hd ? -0.04 : Math.sin(p.pitch), dz = -Math.cos(p.yaw) * cp; const e = p.lock, V = 620; if (e && !e.dead) { const d = Math.hypot(e.x - p.x, tgtY(e) - p.y, e.z - p.z), T = d / V, ax = e.x + (e.vx || 0) * T - p.x, ay = tgtY(e) + (e.vy || 0) * T - p.y - 1.4, az = e.z + (e.vz || 0) * T - p.z, q = Math.hypot(ax, ay, az) || 1; if ((ax * dx + az * dz) / (Math.hypot(ax, az) || 1) > (hd ? 0.86 : 0.93) && d < 1100) { dx = ax / q; dy = ay / q; dz = az / q; } } const w = Math.min(3.4, p.M.D.nav[0] * 0.42), rx = Math.cos(p.yaw), rz = Math.sin(p.yaw), dm = 5 * p.A.g * (1 + p.sv.heavy * 0.35); for (const s of [-1, 1]) { const x = p.x + rx * w * s + dx * 6, y = p.y + 1.4 + dy * 6, z = p.z + rz * w * s + dz * 6, j = () => (Math.random() - 0.5) * 0.008; shot(x, y, z, (dx + j()) * V, (dy + j()) * V, (dz + j()) * V, p.slot, dm, p.sv.heavy ? 0xff8a20 : 0xffd030, real); muzzle(x, y, z, 4.5); }
+  const cp = Math.cos(p.pitch), hd = p.A.k === 'h'; let dx = Math.sin(p.yaw) * cp, dy = hd ? -0.04 : Math.sin(p.pitch), dz = -Math.cos(p.yaw) * cp; const e = p.lock, V = 620; if (e && !e.dead) { const d = Math.hypot(e.x - p.x, tgtY(e) - p.y, e.z - p.z), T = d / V, ax = e.x + (e.vx || 0) * T - p.x, ay = tgtY(e) + (e.vy || 0) * T - p.y - 1.4, az = e.z + (e.vz || 0) * T - p.z, q = Math.hypot(ax, ay, az) || 1; if ((ax * dx + az * dz) / (Math.hypot(ax, az) || 1) > (hd ? 0.86 : 0.93) && d < 1100) { dx = ax / q; dy = ay / q; dz = az / q; } } const w = Math.min(3.4, p.M.D.nav[0] * 0.42), rx = Math.cos(p.yaw), rz = Math.sin(p.yaw), dm = 5 * p.A.g * (1 + p.sv.heavy * 0.35) * (1 + ((p.sv.uWpn || 1) - 1) * 0.12); for (const s of [-1, 1]) { const x = p.x + rx * w * s + dx * 6, y = p.y + 1.4 + dy * 6, z = p.z + rz * w * s + dz * 6, j = () => (Math.random() - 0.5) * 0.008; shot(x, y, z, (dx + j()) * V, (dy + j()) * V, (dz + j()) * V, p.slot, dm, p.sv.heavy ? 0xff8a20 : 0xffd030, real); muzzle(x, y, z, 4.5); }
 }
 function fireMissile(p) {
   if (!armed() || p.dead > 0 || p.foot) return; if (p.mi <= 0) { say(p, '🔄 มิสไซล์กำลังบรรจุ...', 1.2); sfx.nope(); return; } if (p.msT > G.t) return; p.msT = G.t + 0.35; p.mi--; p.miT = 0; const e = p.lock, o = { s: p.slot, tg: lockCode(e), b: p.A.bomb && (!e || (e.ty != null && e.ty > 1)) ? 1 : 0, x: p.x, y: p.y - 0.4, z: p.z, vx: p.vx, vy: p.vy - 2, vz: p.vz }; launch(o, true); if (G.online) netSend({ t: 'mi', o: [o.s, o.tg, o.b, r2(o.x), r2(o.y), r2(o.z), r2(o.vx), r2(o.vy), r2(o.vz), r3(p.yaw), r3(p.pitch)] }); sfx.missile();
 }
-function launch(o, real, yaw, pitch) { const p = G.P.find((q) => q.slot === o.s); if (yaw == null) { yaw = p.yaw; pitch = p.A.k === 'h' ? 0 : p.pitch; } const c = Math.cos(pitch), v = Math.hypot(o.vx, o.vy, o.vz) + 40, dmg = (o.b ? 170 : 95) * (1 + ((p && p.sv.heavy) || 0) * 0.2); addMs(o.b ? { own: o.s, bomb: 1, tgt: o.tg >= 0 ? o.tg : null, pt: o.tg <= -2 ? -2 - o.tg : null, x: o.x, y: o.y - 2, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, dmg, real } : { own: o.s, tgt: o.tg >= 0 ? o.tg : null, pt: o.tg <= -2 ? -2 - o.tg : null, x: o.x, y: o.y, z: o.z, vx: Math.sin(yaw) * c * v, vy: Math.sin(pitch) * v, vz: -Math.cos(yaw) * c * v, v0: v, dmg, real }); }
+function launch(o, real, yaw, pitch) { const p = G.P.find((q) => q.slot === o.s); if (yaw == null) { yaw = p.yaw; pitch = p.A.k === 'h' ? 0 : p.pitch; } const c = Math.cos(pitch), v = Math.hypot(o.vx, o.vy, o.vz) + 40, dmg = (o.b ? 170 : 95) * (1 + ((p && p.sv.heavy) || 0) * 0.2) * (1 + (((p && p.sv.uWpn) || 1) - 1) * 0.12); addMs(o.b ? { own: o.s, bomb: 1, tgt: o.tg >= 0 ? o.tg : null, pt: o.tg <= -2 ? -2 - o.tg : null, x: o.x, y: o.y - 2, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, dmg, real } : { own: o.s, tgt: o.tg >= 0 ? o.tg : null, pt: o.tg <= -2 ? -2 - o.tg : null, x: o.x, y: o.y, z: o.z, vx: Math.sin(yaw) * c * v, vy: Math.sin(pitch) * v, vz: -Math.cos(yaw) * c * v, v0: v, dmg, real }); }
 function dropNuke(p) { if (!armed() || p.foot || p.dead > 0 || !mxNk(p)) return; if (p.gnd) { say(p, '✈️ บินขึ้นฟ้าก่อนค่อยทิ้งนิวเคลียร์!', 1.8); sfx.nope(); return; } if (p.agl < 40) { say(p, '☢️ บินให้สูงกว่านี้ก่อนนะ', 1.6); sfx.nope(); return; } if (p.nk <= 0) { say(p, '☢️ กำลังชาร์จ ' + Math.ceil(60 - p.nkT) + ' วิ (หรือลงแท่นซ่อม)', 1.8); sfx.nope(); return; } p.nk--; p.nkT = 0; const o = [p.slot, r2(p.x), r2(p.y - 3), r2(p.z), r2(p.vx * 0.8), r2(p.vy * 0.5), r2(p.vz * 0.8)]; nukeGo(o); say(p, '☢️ ปล่อยแล้ว! บินหนีไป!', 2, 'bad'); if (G.online) netSend({ t: 'nk', o }); }
 function nukeGo(o) { addMs({ own: o[0], nuke: 1, x: o[1], y: o[2], z: o[3], vx: o[4], vy: o[5], vz: o[6] }); sfx.whistle(); }
 function flare(p) { if (p.dead > 0 || p.foot || (p.flT || 0) > G.t) return; p.flT = G.t + 5; p.fla = 1.6; p.grace = Math.max(p.grace, 0); sfx.flare(); for (let i = 0; i < 16; i++) { const a = p.yaw + Math.PI + (Math.random() - 0.5) * 2.4; part(p.x, p.y, p.z, Math.sin(a) * 28, -6 - Math.random() * 10, -Math.cos(a) * 28, i % 2 ? 0xfff3b0 : 0xffa040, 1.9, 5); } if (G.online) netSend({ t: 'fl', s: p.slot }); }
@@ -93,14 +131,15 @@ function foeShot(x, y, z, tx, ty, tz, v, err, dmg) { const dx = tx - x + (Math.r
 function foeSpawn(a) { shot(a[0], a[1], a[2], a[3], a[4], a[5], -1, a[6], a[7] ? [0, 0x40a0ff, 0xff5040, 0x80ffb0][a[7]] : 0xff3a2a, false, a[6] < 5); if (a[7]) BL[BL.length - 1].df = a[7]; muzzle(a[0], a[1], a[2], a[6] < 5 ? 1.4 : 5, 0xff6040); }
 const safeP = (p) => p.dead > 0 || p.grace > 0 || ((p.foot || p.gnd) && !!W.siteAt(p.x, p.z));
 function enemyTick(dt) {
+  waveTick(dt);
   if (!armed()) { for (const e of EN) if (e.m) e.m.visible = false; return; }
-  const host = isHost(); if (host) { let hunters = 0; for (const e of EN) if (!e.dead && e.ty < 2 && e.tg) hunters++; for (const e of EN) { if (e.dead) { if (e.dead < 1e8) { e.dead -= dt; if (e.dead <= 0) revive(e); } continue; } if (isDef(e) && (e.ty === 2 || e.ty === 5)) defTick(e, dt); else foe(e, dt, hunters); } for (const f of W.forts) if (f.own && !G.pvp && W.forts.every((q) => q.own)) { f.ownT = (f.ownT || 0) + dt; if (f.ownT > 90) reopen(f); } }
+  const host = isHost(); if (host) { let hunters = 0; for (const e of EN) if (!e.dead && e.ty < 2 && e.tg) hunters++; for (const e of EN) { if (e.dead) { if (e.dead < 1e8) { e.dead -= dt; if (e.dead <= 0) revive(e); } continue; } if (isDef(e) && (e.ty === 2 || e.ty === 5)) defTick(e, dt); else foe(e, dt, hunters); } }
   else for (const e of EN) { if (e.dead) continue; if (e.nx != null) { const k = Math.min(1, dt * 7); e.nx += e.vx * dt; e.ny += e.vy * dt; e.nz += e.vz * dt; e.x = lerp(e.x, e.nx, k); e.y = lerp(e.y, e.ny, k); e.z = lerp(e.z, e.nz, k); e.yaw = wrapA(e.yaw + wrapA(e.nyaw - e.yaw) * k); e.roll = lerp(e.roll, e.nr, k); } if (e.pd && (e.pdT = (e.pdT || 0) - dt) <= 0) { e.pdT = 0.12; netSend({ t: 'hit', id: e.id, d: r2(e.pd), s: e.pb }); e.pd = 0; } }
   for (const e of EN) if (e.m) { e.m.visible = !e.dead; if (e.dead) continue; e.m.position.set(e.x, e.y, e.z); e.m.rotation.set(e.pitch, -e.yaw, -e.roll); if (e.ty === 4) e.m.rotation.y = G.t * 0.9 + e.id; if (e.ty === 6) e.m.rotation.y = 0.3; if (e.disc) e.disc.rotation.y = G.t * 20; }
   if (host && G.online) { outT += dt; if (outT > 0.1) { outT = 0; if (OUT.length) netSend({ t: 'es', a: OUT.splice(0, 24) }); } }
 }
-function revive(e) { e.dead = 0; e.hp = ET[e.ty].hp; e.tg = null; e.nx = null; if (e.ty < 2) { let f = W.forts.filter((q) => !q.own); const p = G.P[Math.floor(Math.random() * G.P.length)]; if (!f.length) f = W.forts; f.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); const q = f[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * f.length)]; let dx = q.x - p.x, dz = q.z - p.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(1, 2000 / d); e.x = p.x + dx * k + (Math.random() - 0.5) * 500; e.z = p.z + dz * k + (Math.random() - 0.5) * 500; e.y = 240 + Math.random() * 120; e.f = q; e.hx = q.x; e.hz = q.z; } else { e.x = e.hx; e.y = e.hy; e.z = e.hz; } NET.dirty = true; }
-function reopen(f) { f.own = 0; f.ownT = 0; for (const e of EN) if (e.f === f && e.ty > 1) { e.dead = 0; e.dtm = null; revive(e); } for (const p of locals()) say(p, '⚠️ ศัตรูกลับมายึด ' + f.n, 2.6, 'bad'); NET.dirty = true; }
+function revive(e) { e.dead = 0; e.hp = Math.round(ET[e.ty].hp * waveK()); e.tg = null; e.nx = null; if (e.ty < 2) { let f = W.forts.filter((q) => !q.own); const p = G.P[Math.floor(Math.random() * G.P.length)]; if (!f.length) f = W.forts; f.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); const q = f[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * f.length)]; let dx = q.x - p.x, dz = q.z - p.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(1, 2000 / d); e.x = p.x + dx * k + (Math.random() - 0.5) * 500; e.z = p.z + dz * k + (Math.random() - 0.5) * 500; e.y = 240 + Math.random() * 120; e.f = q; e.hx = q.x; e.hz = q.z; } else { e.x = e.hx; e.y = e.hy; e.z = e.hz; } NET.dirty = true; }
+function reopen(f, quiet) { f.own = 0; f.ownT = 0; for (const e of EN) if (e.f === f && e.ty > 1) { e.dead = 0; e.dtm = null; revive(e); } if (!quiet) for (const p of locals()) say(p, '⚠️ ศัตรูกลับมายึด ' + f.n, 2.6, 'bad'); NET.dirty = true; }
 function foe(e, dt, hunters) {
   e.cd -= dt; const T = e.ty; let p = null, bd = 1e9; for (const q of G.P) { if (safeP(q)) continue; const d = Math.hypot(q.x - e.x, q.y - e.y, q.z - e.z); if (d < bd) { bd = d; p = q; } }
   if (T < 2) {

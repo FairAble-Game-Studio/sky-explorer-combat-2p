@@ -2,7 +2,7 @@
 // ======================= STATE =======================
 // gm: 0 passenger (peaceful) 1 combat 2 everything
 const G = { state: 'menu', mode: '1p', online: false, paused: false, flipP2: false, map: 0, gm: 2, real: false, P: [], ai: null, t: 0, grp: [], hold: {}, flash: 0 };
-const SV0 = () => ({ co: 60, eng: 0, arm: 0, mis: 0, ammo: 0, rapid: 0, heavy: 0, paint: 0, trail: 0, crown: 0, jet: 0 });
+const SV0 = () => ({ uSpd: 1, uArm: 1, uWpn: 1, uFuel: 1, co: 60, eng: 0, arm: 0, mis: 0, ammo: 0, rapid: 0, heavy: 0, paint: 0, trail: 0, crown: 0, jet: 0 });
 const S = { ac: [5, 0], pl: [0, 2], map: 0, gm: 2, real: false, foot: false, sv: [SV0(), SV0()] };
 try { const q = JSON.parse(localStorage.getItem('skyexp') || '{}'); for (const k of ['ac', 'pl']) if (Array.isArray(q[k])) S[k] = q[k].slice(0, 2).map((v) => clamp(v | 0, 0, 17)); S.map = clamp(q.map | 0, 0, MAPS.length - 1); if (q.gm != null) S.gm = clamp(q.gm | 0, 0, 2); S.real = !!q.real; S.foot = !!q.foot; if (Array.isArray(q.sv)) S.sv = [0, 1].map((i) => { const o = SV0(); for (const k in o) if (q.sv[i] && Number.isFinite(q.sv[i][k])) o[k] = q.sv[i][k]; return o; }); } catch (e) {}
 function saveS() { try { localStorage.setItem('skyexp', JSON.stringify(S)); } catch (e) {} }
@@ -37,7 +37,7 @@ function freeM(M) { if (!M) return; scene.remove(M.root); for (const r of M.roto
 function setCraft(p, ac) { freeM(p.M); p.ac = ac; p.A = AIR[ac]; p.M = makeAircraft(ac, p.pl); scene.add(p.M.root); paintP(p); }
 function paintP(p) { p.M.ext.children[0].material = PAINT[p.sv.paint] || AMAT; p.W.crown.visible = !!p.sv.crown; p.W.jet.visible = !!p.sv.jet; }
 function freeP(p) { freeM(p.M); scene.remove(p.W.root, p.sh, p.sh2, p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); }
-const mxAm = (p) => 120 + p.sv.ammo * 40, mxAmF = (p) => 40 + p.sv.ammo * 15, mxMi = (p) => p.A.mi + p.sv.mis * 2, mxHp = (p) => p.foot ? 100 + p.sv.arm * 15 : p.A.hp + p.sv.arm * 30, mxNk = (p) => p.A.c === 1 ? 2 : 1;
+const mxAm = (p) => 120 + p.sv.ammo * 40 + ((p.sv.uWpn || 1) - 1) * 30, mxAmF = (p) => 40 + p.sv.ammo * 15 + ((p.sv.uWpn || 1) - 1) * 10, mxMi = (p) => p.A.mi + p.sv.mis * 2 + ((p.sv.uWpn || 1) - 1), mxHp = (p) => (p.foot ? 100 + p.sv.arm * 15 : p.A.hp + p.sv.arm * 30) + ((p.sv.uArm || 1) - 1) * 25, mxNk = (p) => p.A.c === 1 ? 2 : 1;
 function refit(p, hp) { p.am = mxAm(p); p.amF = mxAmF(p); p.mi = mxMi(p); p.nk = mxNk(p); p.rl = p.rlF = 0; if (hp) { p.hp = mxHp(p); p.chp = p.A.hp + p.sv.arm * 30; p.fuel = 100; } }
 function say(p, m, t, c) { p.msg = m; p.msgT = t || 2; p.msgC = c || ''; }
 function pop(p, t, c) { if (!p.local) return; p.pops.push([t, c || '']); if (p.pops.length > 6) p.pops.shift(); }
@@ -76,7 +76,7 @@ function pushOut(p, r, lo, hi) { let hit = false; for (const s of W.near(p.x, p.
 // ---- flying ----
 const turnK = (v) => v;
 function stepFly(p, h) {
-  const A = p.A, I = p.in, pl = A.k === 'p', ez = !G.real, eng = 1 + p.sv.eng * 0.12, low = p.fuel <= 0 ? 0.55 : 1, V = A.v * eng * low, bst = I.boost && p.fuel > 0 ? 1.45 : 1; p.rpm = Math.min(1, p.rpm + h * 0.9); p.fuel = Math.max(0, p.fuel - h * (0.1 + (I.boost ? 0.35 : 0)) * (p.gnd ? 0.2 : 1));
+  const A = p.A, I = p.in, pl = A.k === 'p', ez = !G.real, eng = (1 + p.sv.eng * 0.12) * (1 + ((p.sv.uSpd || 1) - 1) * 0.08), low = p.fuel <= 0 ? 0.55 : 1, V = A.v * eng * low, bst = I.boost && p.fuel > 0 ? 1.45 + ((p.sv.uFuel || 1) - 1) * 0.07 : 1; p.rpm = Math.min(1, p.rpm + h * 0.9); p.fuel = Math.max(0, p.fuel - h * (0.1 + (I.boost ? 0.35 : 0)) / (1 + ((p.sv.uFuel || 1) - 1) * 0.18) * (p.gnd ? 0.2 : 1));
   const G0 = W.ground(p.x, p.z, p.y, 3), sea = G0 < 0.2, gl = Math.max(G0, sea ? 0 : -99); let floor = gl; if (sea && !A.sea && ez) floor = 3.5;
   if (pl) {
     p.thr = clamp(p.thr + (I.up ? 0.75 : 0) * h - (I.dn ? 1.1 : 0) * h, 0, 1); p.col = p.thr; const tgt = Math.max(p.thr, I.boost ? 1 : 0) * V * bst;
@@ -112,7 +112,7 @@ function hitWall(p, v) { sfx.thud(1); burst(p.x, p.y + 1, p.z, [0xffc040, 0xffff
 
 // ---- walking ----
 function stepWalk(p, h) {
-  const I = p.in, m = Math.min(1, Math.hypot(I.x, I.y)), sp = (p.buff.juice > 0 ? 17 : 11.5) * m; if (p.shop) { p.vx = p.vz = 0; }
+  const I = p.in, m = Math.min(1, Math.hypot(I.x, I.y)), sp = (p.buff.juice > 0 ? 17 : (typeof inMega === "function" && inMega(p)) ? 17.5 : 11.5) * m; if (p.shop) { p.vx = p.vz = 0; }
   p.camYaw = wrapA(p.camYaw + I.x * 1.7 * h * (0.35 + 0.65 * Math.max(0, 1 - Math.abs(I.y) * 0.5)));
   let tx = 0, tz = 0; if (m > 0.05 && !p.shop) { const a = p.camYaw + Math.atan2(I.x, I.y); tx = Math.sin(a) * sp; tz = -Math.cos(a) * sp; if (p.aimT > 0) p.aimT -= h; else p.yaw = wrapA(p.yaw + wrapA(a - p.yaw) * Math.min(1, h * 12)); } else if (p.aimT > 0) p.aimT -= h;
   const k = Math.min(1, h * (p.gnd ? 12 : 5)); p.vx = lerp(p.vx, tx, k); p.vz = lerp(p.vz, tz, k); const wade = W.terr(p.x, p.z) < -0.6 && p.y < 0.3; if (wade) { p.vx *= 0.94; p.vz *= 0.94; }
