@@ -145,8 +145,8 @@ function around(p, dt) {
   // capture an enemy base on foot
   if (armed()) { const q = f && fortCapturable(f, p) ? f : null; if (q && Math.hypot(q.flag.x - p.x, q.flag.z - p.z) < q.flag.r && (p.foot || p.gnd)) { const gd = EN.some((e) => e.ty === 5 && !e.dead && Math.hypot(e.x - q.flag.x, e.z - q.flag.z) < 26 && !(isDef(e) && (e.dtm === 2 || !G.pvp || e.dtm === (p.team | 0)))); p.cap = (p.cap || 0) + dt / (gd ? 9 : 4.5) * (p.capHold ? 2.2 : 1); if (p.cap >= 1) { p.cap = 0; if (isHost()) capture(q.i, p.slot); else netSend({ t: 'cap', i: q.i, s: p.slot }); } } else p.cap = 0; } else p.cap = 0;
   // ammo keeps coming back by itself
-  if (p.rl > 0) { p.rl -= dt; if (p.rl <= 0) { p.am = mxAm(p); sfx.lock(); } } else if (p.am <= 0) { p.rl = 2; say(p, '🔄 กำลังบรรจุกระสุน...', 1.2); } if (p.rlF > 0) { p.rlF -= dt; if (p.rlF <= 0) { p.amF = mxAmF(p); sfx.lock(); } } else if (p.amF <= 0) p.rlF = 1.4;
-  if (p.mi < mxMi(p)) { p.miT += dt; if (p.miT > (p.mi ? 7 : 4)) { p.miT = 0; p.mi++; } } if (p.nk < mxNk(p)) { p.nkT += dt; if (p.nkT > 60) { p.nkT = 0; p.nk++; say(p, '☢️ นิวเคลียร์พร้อมแล้ว!', 1.6); } }
+  if (p.rl > 0) { p.rl -= dt; if (p.rl <= 0) { p.am = mxAm(p); sfx.lock(); } } else if (p.am <= 0) { p.rl = 2; if (armed()) say(p, '🔄 กำลังบรรจุกระสุน...', 1.2); } if (p.rlF > 0) { p.rlF -= dt; if (p.rlF <= 0) { p.amF = mxAmF(p); sfx.lock(); } } else if (p.amF <= 0) p.rlF = 1.4;
+  if (p.mi < mxMi(p)) { p.miT += dt; if (p.miT > (p.mi ? 7 : 4)) { p.miT = 0; p.mi++; } } if (p.nk < mxNk(p)) { p.nkT += dt; if (p.nkT > 60) { p.nkT = 0; p.nk++; if (armed()) say(p, '☢️ นิวเคลียร์พร้อมแล้ว!', 1.6); } }
 }
 function takePax(i, n) { const q = G.grp[i]; if (!q) return; q.n = Math.max(0, q.n - n); G.hold[i] = G.t + 1.6; if (!isHost()) netSend({ t: 'tk', i, n }); else if (G.online) NET.dirty = true; }
 // ---- what the interact button does right now ----
