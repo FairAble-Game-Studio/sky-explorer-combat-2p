@@ -261,7 +261,7 @@ function addAirlineInput() {
   const panel = document.getElementById('panel'); if (!panel || document.getElementById('airName')) return;
   const d = document.createElement('div'); d.id = 'airName'; d.style.cssText = 'display:flex;gap:6px;align-items:center;margin:4px 2px;font-weight:800;font-size:13px;color:#ffd35c';
   d.innerHTML = '<label for="airInp">✈️ ชื่อสายการบินของฉัน</label><input id="airInp" maxlength="16" style="flex:1;min-width:60px;border-radius:8px;border:2px solid #2476d8;padding:5px 8px;font-weight:800;background:#0e2136;color:#fff">';
-  panel.insertBefore(d, document.getElementById('grid'));
+  panel.insertBefore(d, document.getElementById('mScroll') || document.getElementById('grid'));
   const inp = d.querySelector('input'); inp.value = APT.myAirline;
   inp.oninput = () => { APT.myAirline = (inp.value.trim() || 'FairAir').slice(0, 16); try { localStorage.setItem('skyexp_airline', APT.myAirline); } catch (e) {} for (const s of APT.sites) s.airKey = null; };
 }
@@ -343,5 +343,5 @@ World.prototype.tick = function (t) {
   } catch (e) { if (!APT.err) { APT.err = String(e && e.stack || e); console.error(e); } }
 };
 // crowd hook not needed (separate meshes)
-function aptInit() { addUpgButtons(); addDNButtons(); addAirlineInput(); }
+function aptInit() { addUpgButtons(); addDNButtons(); addAirlineInput(); const ms = document.getElementById('mScroll'), pv = document.getElementById('pvpMenu'); if (ms && pv && pv.parentElement !== ms) ms.appendChild(pv); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aptInit); else setTimeout(aptInit, 0);

@@ -6,6 +6,8 @@ CS.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 2.3)); { const l = new THRE
 const CABM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const CABINS = [null, null];
 const SEATC = [0x2f6fd6, 0xe0524a, 0xf2a93b, 0x3fae72, 0x8e5bd6, 0x2aa7c9];
+function isDoubleDeck(p) { const A = (p && p.A) || p || {}; if (A.k === 'h') return false; const n = String(A.n || '') + ' ' + String(A.e || ''); if (/ปีกสองชั้น|Biplane/i.test(n)) return false; return /A380|747|Double-Decker|สองชั้น/.test(n); }
+const cabDeckOf = (p, L) => L.dd && (p.cy || 0) > L.uh * 0.5 ? 2 : 1;
 function cabLayout(p) {
   const A = p.A, cap = A.cap, h = A.k === 'h', jet = A.c === 1;
   const per = jet ? 1 : cap >= 16 && !h ? 4 : 2, rows = Math.max(1, Math.ceil(cap / per)), pitch = jet ? 1.0 : 0.98;
@@ -16,7 +18,15 @@ function cabLayout(p) {
     if (per === 4) for (const x of [-1.42, -0.8, 0.8, 1.42]) seats.push({ x, z, s: Math.sign(x) });
     else if (per === 2) for (const x of [-(hw - 0.42), hw - 0.42]) seats.push({ x, z, s: Math.sign(x) });
     else seats.push({ x: -0.3, z, s: -1 }); }
-  return { hw, ht, per, rows, pitch, z0, zC0, zC1, z1, seats, cap, jet, h, doorZ: zC1 + rearL * 0.45 };
+  const L = { hw, ht, per, rows, pitch, z0, zC0, zC1, z1, seats, cap, jet, h, doorZ: zC1 + rearL * 0.45 };
+  if (isDoubleDeck(p)) {
+    L.dd = true; L.uh = 2.9; L.top = 5.15; L.lowN = seats.length;
+    // staircase along the RIGHT wall at the rear of the lower deck: bottom at z0 (front side), top at z1 (rear side)
+    L.st = { x0: hw - 1.0, x1: hw - 0.04, z0: zC1 - 2.3, z1: Math.min(z1 - 0.3, zC1 + 1.25) };
+    const zEnd = L.st.z0 - 0.55;
+    for (let z = zC0 + 0.75; z < zEnd; z += 1.2) for (const x of [-1.22, 1.22]) seats.push({ x, z, s: Math.sign(x), y: L.uh, up: 1 });
+  }
+  return L;
 }
 function cabWinTex() { return canvasTex(256, 160, (g) => { const t = g.createLinearGradient(0, 0, 0, 160); t.addColorStop(0, '#2f86e6'); t.addColorStop(0.62, '#a9dcff'); t.addColorStop(1, '#e8f6ff'); g.fillStyle = t; g.fillRect(0, 0, 256, 160);
   g.fillStyle = 'rgba(255,255,255,.95)'; for (const [x, y, r] of [[50, 95, 22], [78, 88, 28], [104, 98, 20], [180, 60, 16], [200, 54, 22], [222, 62, 15], [150, 125, 18], [172, 122, 22]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
@@ -70,16 +80,58 @@ function buildCabin(p, i) {
   const me = makeWalker(p.pl); me.root.scale.setScalar(0.6); g.add(me.root);
   const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 64, (c) => { c.fillStyle = '#1f7a55'; c.beginPath(); c.roundRect(4, 4, 248, 56, 16); c.fill(); c.fillStyle = '#fff'; c.font = '900 30px Tahoma,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🚪 ทางออก EXIT', 128, 33); }), transparent: true, depthTest: true, fog: false }));
   sign.position.set(hw - 0.12, 2.05, L.doorZ); sign.scale.set(1.1, 0.28, 1); sign.rotation.y = -Math.PI / 2; if (ht > 2.2) g.add(sign);
+  if (L.dd) buildUpperDeck(g, L, p, wm);
   CS.add(g);
   const C = CABINS[i] = { g, L, pax, me, mate, att, ac: p.ac, pl: p.pl, wt, cam: new THREE.PerspectiveCamera(70, 1, 0.05, 80), hearts: [], paxN: -1 };
   for (let k = 0; k < 6; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c) => { c.font = '52px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k % 2 ? '💛' : '😊', 32, 34); }), transparent: true, depthTest: false, fog: false })); s.visible = false; g.add(s); C.hearts.push({ s, t: 0 }); }
   return C;
 }
+function buildUpperDeck(g, L, p, wm) {
+  const m = new MB(), { hw, ht, z0, z1, zC0, zC1, uh, top } = L, S = L.st, len = z1 - z0, zc = (z0 + z1) / 2;
+  const wallC = 0xf6f0e4, gold = 0xd4a62a, purple = 0x6d3fb5;
+  const slab = (xa, xb, za, zb) => { if (xb - xa > 0.01 && zb - za > 0.01) m.box(xb - xa, 0.14, zb - za, (xa + xb) / 2, uh - 0.07, (za + zb) / 2, 0x4a2f6b); };
+  slab(-hw - 0.1, hw + 0.1, z0 - 0.1, S.z0);
+  slab(-hw - 0.1, S.x0, S.z0, S.z1);
+  slab(-hw - 0.1, hw + 0.1, S.z1, z1 + 0.1);
+  m.box(hw * 2 - 0.6, 0.02, Math.max(0.5, S.z0 - zC0 - 0.2), -0.3, uh + 0.006, (zC0 + S.z0) / 2 - 0.1, 0x8e2438);
+  for (const s of [-1, 1]) { m.box(0.12, top - uh, len, s * (hw + 0.06), (uh + top) / 2, zc, wallC); m.box(0.03, 0.07, len, s * (hw - 0.01), uh + 1.0, zc, gold); m.box(0.14, 0.1, len, s * (hw - 0.02), uh + 0.05, zc, purple); }
+  m.box(hw * 2 + 0.2, 0.12, len + 0.2, 0, top + 0.06, zc, 0xfbf8f1); m.box(0.5, 0.05, len - 0.4, 0, top - 0.02, zc, 0xffe9a8);
+  for (const zz of [z0 - 0.06, z1 + 0.06]) m.box(hw * 2 + 0.2, top - ht + 0.1, 0.12, 0, (ht + top) / 2, zz, wallC);
+  L.seats.forEach((q, k) => { if (!q.up) return; const c = k % 2 ? gold : purple, d = k % 2 ? 0xf2c94c : 0x8e5bd6;
+    m.box(0.72, 0.2, 0.62, q.x, uh + 0.42, q.z, c); m.box(0.72, 0.9, 0.16, q.x, uh + 0.92, q.z + 0.36, d); m.box(0.42, 0.22, 0.06, q.x, uh + 1.2, q.z + 0.27, 0xfff4d6);
+    m.box(0.62, 0.32, 0.08, q.x, uh + 0.18, q.z + 0.05, 0x3b2a1a); for (const s of [-1, 1]) { m.box(0.1, 0.16, 0.6, q.x + s * 0.4, uh + 0.66, q.z + 0.02, 0x3b2a1a); m.box(0.1, 0.42, 0.1, q.x + s * 0.4, uh + 0.22, q.z - 0.2, gold); } });
+  const bz = z0 + 0.55;
+  m.box(hw * 1.3, 1.0, 0.6, -0.3, uh + 0.5, bz, 0x5a3418); m.box(hw * 1.4, 0.08, 0.74, -0.3, uh + 1.03, bz, gold);
+  for (let k = 0; k < 6; k++) m.box(0.12, 0.3, 0.12, -1.2 + k * 0.36, uh + 1.22, bz, [0x3ddc97, 0xff6f61, 0xffd54f, 0x4fb4ff, 0xd66bff, 0xff9f43][k]);
+  m.box(hw * 1.3, 0.9, 0.1, -0.3, uh + 1.75, z0 + 0.08, 0x3b2412);
+  for (let k = 0; k < 3; k++) { m.cyl(0.2, 0.24, 0.5, -0.9 + k * 0.6, uh + 0.25, bz + 0.85, purple); m.cyl(0.24, 0.24, 0.06, -0.9 + k * 0.6, uh + 0.52, bz + 0.85, gold); }
+  const n = 14, dz = (S.z1 - S.z0) / n, dy = uh / n, sw = S.x1 - S.x0, sx = (S.x0 + S.x1) / 2;
+  for (let k = 0; k < n; k++) { const y = (k + 1) * dy, za = S.z0 + k * dz; m.box(sw, y, dz + 0.01, sx, y / 2, za + dz / 2, k % 2 ? 0xc9a36a : 0xd9b57c); m.box(sw, 0.03, 0.06, sx, y + 0.01, za + 0.03, gold); }
+  const L2 = Math.hypot(S.z1 - S.z0, uh), ang = Math.atan2(uh, S.z1 - S.z0);
+  for (const x of [S.x0 + 0.03, S.x1 - 0.03]) {
+    for (let k = 0; k <= n; k += 2) { const y = k * dy, z = S.z0 + k * dz; m.box(0.05, 0.95, 0.05, x, y + 0.48, z, 0xe8e8e8); }
+    m.box(0.07, 0.07, L2, x, uh / 2 + 0.95, (S.z0 + S.z1) / 2, gold, -ang, 0, 0);
+  }
+  for (let z = S.z0; z <= S.z1 - 0.3; z += 0.45) m.box(0.05, 0.9, 0.05, S.x0 - 0.04, uh + 0.45, z, 0xe8e8e8);
+  m.box(0.07, 0.07, S.z1 - S.z0 - 0.2, S.x0 - 0.04, uh + 0.92, (S.z0 + S.z1) / 2 - 0.1, gold);
+  for (let x = S.x0; x <= hw; x += 0.3) m.box(0.05, 0.9, 0.05, x, uh + 0.45, S.z0 - 0.04, 0xe8e8e8);
+  m.box(hw - S.x0 + 0.06, 0.07, 0.07, (S.x0 + hw) / 2, uh + 0.92, S.z0 - 0.04, gold);
+  g.add(m.mesh(CABM));
+  const wg = new THREE.PlaneGeometry(0.46, 0.6), fg = new THREE.PlaneGeometry(0.58, 0.72);
+  for (let z = zC0 + 0.5; z < zC1 + 0.6 && z < z1 - 0.3; z += 0.98) for (const s of [-1, 1]) { const w = new THREE.Mesh(wg, wm); w.position.set(s * (hw - 0.005), uh + 1.45, z); w.rotation.y = -s * Math.PI / 2; g.add(w);
+    const f = new THREE.Mesh(fg, bmat(0xd6dde6)); f.position.set(s * (hw + 0.03), uh + 1.45, z); f.rotation.y = -s * Math.PI / 2; f.renderOrder = -1; g.add(f); }
+  for (let z = zC0 + 0.4; z < z1 - 0.3; z += 1.6) { const l = new THREE.Mesh(gget('cabl', () => new THREE.SphereGeometry(0.11, 10, 8)), bmat(0xffe7a8)); l.position.set(0, top - 0.06, z); l.scale.set(1, 0.45, 1.6); g.add(l); }
+  let k = 0; for (const q of L.seats) { if (!q.up) continue; if (k % 3 !== 2) { const o = new THREE.Mesh(personGeo((k * 3 + 2) % 10, 5), VMAT); o.position.set(q.x, uh, q.z + 0.02); g.add(o); } k++; }
+  const mkSign = (txt, bg) => new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 64, (c) => { c.fillStyle = bg; c.beginPath(); c.roundRect(4, 4, 248, 56, 16); c.fill(); c.fillStyle = '#fff'; c.font = '900 28px Tahoma,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 128, 33); }), transparent: true, depthTest: true, fog: false }));
+  const s1 = mkSign('🪜 บันไดขึ้นชั้น 2', '#b8860b'); s1.position.set(sx, 2.35, S.z0 - 0.15); s1.scale.set(1.3, 0.32, 1); g.add(s1);
+  const s2 = mkSign('🥂 ชั้น 2 · VIP Lounge', '#6d3fb5'); s2.position.set(0, top - 0.35, z0 + 0.12); s2.scale.set(1.6, 0.4, 1); g.add(s2);
+  const s3 = mkSign('🪜 บันไดลงชั้น 1', '#b8860b'); s3.position.set(S.x0 - 0.12, uh + 1.6, S.z1 - 0.2); s3.scale.set(1.3, 0.32, 1); s3.rotation.y = -Math.PI / 2; g.add(s3);
+}
 const inCab = (p) => !!p.inCabin;
 // ---- enter / leave ----
 function cabOf(p) { const i = Math.max(0, locals().indexOf(p)); let C = CABINS[i]; if (!C || C.ac !== p.ac || C.pl !== p.pl) C = buildCabin(p, i); return C; }
 function enterCabin(p) {
-  if (p.foot || p.inCabin || p.dead > 0) return; p.inCabin = true; p.ap = !p.gnd; p.sit = -1; p.cx = 0; p.cz = Math.min(cabOf(p).L.zC1 - 0.6, cabOf(p).L.zC0 + 2.6); p.cyaw = 0; p.ccy = 0; p.camP = 0; p.cvy = 0; p.cg = true; p.cph = 0; p.camOk = false; p.shop = null;
+  if (p.foot || p.inCabin || p.dead > 0) return; p.inCabin = true; p.ap = !p.gnd; p.sit = -1; p.cx = 0; p.cz = Math.min(cabOf(p).L.zC1 - 0.6, cabOf(p).L.zC0 + 2.6); p.cyaw = 0; p.ccy = 0; p.camP = 0; p.cvy = 0; p.cg = true; p.cph = 0; p.camOk = false; p.shop = null; p.cy = 0; p.deckTo = 0;
   sfx.board(); say(p, p.ap ? '🚶 เข้าห้องโดยสารแล้ว! 🤖 ออโต้ไพลอตบินให้อัตโนมัติ' : '🚶 เข้าห้องโดยสารแล้ว! เดินดูในเครื่องได้เลย', 2.6, 'ok');
 }
 function leaveCabin(p) { if (!p.inCabin) return; p.inCabin = false; p.ap = false; p.sit = -1; p.camOk = false; sfx.board(); say(p, '✈️ กลับห้องนักบินแล้ว บินต่อได้เลย!', 2, 'ok'); }
@@ -113,44 +165,91 @@ function stepCabin(p, h) {
   let tx = 0, tz = 0; if (m > 0.05) { const a = p.ccy + Math.atan2(I.x, I.y); tx = Math.sin(a) * 3.4 * m; tz = -Math.cos(a) * 3.4 * m; p.cyaw = wrapA(p.cyaw + wrapA(a - p.cyaw) * Math.min(1, h * 12)); }
   const k = Math.min(1, h * 12); p.cvx = lerp(p.cvx || 0, tx, k); p.cvz = lerp(p.cvz || 0, tz, k);
   if (I.jump && p.cg && !p.jh) { p.cvy = 6.2; p.cg = false; p.jh = true; sfx.jump(); } if (!I.jump) p.jh = false;
-  p.cvy -= 22 * h; p.cx += p.cvx * h; p.cz += p.cvz * h; p.cy = (p.cy || 0) + p.cvy * h; if (p.cy <= 0) { p.cy = 0; p.cvy = 0; p.cg = true; }
+  const ox = p.cx, oz = p.cz, oy = p.cy || 0;
+  if (L.dd && p.deckTo) { cabDeckGlide(p, L, h); p.csp = p.deckTo ? 2.4 : 0; return; }
+  p.cvy -= 22 * h; p.cx += p.cvx * h; p.cz += p.cvz * h; p.cy = oy + p.cvy * h;
   const r = 0.3; p.cx = clamp(p.cx, -L.hw + r, L.hw - r); p.cz = clamp(p.cz, L.z0 + 1.25, L.z1 - r - 0.05);
+  if (L.dd) cabDeckCollide(p, L, ox, oz, oy);
+  const fl = L.dd ? cabFloorAt(L, p.cx, p.cz, oy) : 0;
+  if (p.cg && p.cvy <= 0 && fl < oy - 0.005 && fl >= oy - 0.6) p.cy = fl;
+  if (p.cy <= fl + 0.001) { p.cy = fl; p.cvy = 0; p.cg = true; } else if (p.cy > fl + 0.02) p.cg = false;
   // seats block the sides of the aisle (jump over a row is not needed: keep to the aisle)
-  for (const q of L.seats) if (Math.abs(p.cz - q.z - 0.05) < 0.36 && Math.abs(p.cx - q.x) < 0.3 + r && (p.cy || 0) < 0.9) { const dx = p.cx - q.x; p.cx = q.x + (Math.abs(dx) < 0.01 ? -q.s : Math.sign(dx)) * (0.3 + r); }
+  for (const q of L.seats) { const qy = q.y || 0; if ((p.cy || 0) < qy - 0.5 || (p.cy || 0) > qy + 0.9) continue; if (Math.abs(p.cz - q.z - 0.05) < 0.36 && Math.abs(p.cx - q.x) < 0.3 + r) { const dx = p.cx - q.x; p.cx = q.x + (Math.abs(dx) < 0.01 ? -q.s : Math.sign(dx)) * (0.3 + r); } }
   p.cx = clamp(p.cx, -L.hw + r, L.hw - r); p.csp = Math.hypot(p.cvx, p.cvz);
+}
+// floor height under the player: lower deck 0, staircase ramp, upper deck uh
+function cabFloorAt(L, x, z, y) {
+  if (!L.dd) return 0; const S = L.st;
+  if (x > S.x0 - 0.05 && z >= S.z0 && z <= S.z1 + 0.05) return clamp((z - S.z0) / (S.z1 - S.z0), 0, 1) * L.uh;
+  if (y > L.uh * 0.45 && z >= L.z0 + 0.5) return L.uh;
+  return 0;
+}
+function cabDeckCollide(p, L, ox, oz, oy) {
+  const S = L.st, uh = L.uh, inS = (x) => x > S.x0 - 0.05;
+  // lower deck: the solid staircase body blocks its side; climb on only from the bottom (front) end
+  if (oy < uh * 0.45 && inS(p.cx) && p.cz > S.z0 + 0.12 && !(inS(ox) && oz > S.z0 + 0.02)) {
+    if (inS(ox)) p.cz = Math.min(p.cz, S.z0 + 0.1); else if (oz <= S.z0 + 0.12 && !inS(ox)) { /* entering from the bottom */ } else p.cx = S.x0 - 0.06;
+  }
+  // upper deck: stairwell is fenced on its left + front edges; go down only from the top (rear) end
+  if (oy > uh * 0.45) {
+    const wasIn = inS(ox) && oz >= S.z0 - 0.02;
+    const nowIn = inS(p.cx) && p.cz >= S.z0 - 0.02;
+    if (nowIn && !wasIn) {
+      if (oz >= S.z1 - 0.1 && inS(ox)) { /* from the rear landing: ok */ }
+      else if (!inS(ox)) p.cx = S.x0 - 0.06; else p.cz = S.z0 - 0.03;
+    }
+    if (wasIn && !inS(p.cx) && oz < S.z1 - 0.1) p.cx = S.x0 + 0.02;
+    if (wasIn && p.cz < S.z0 - 0.02 && oz >= S.z0 - 0.02 && oz < S.z1 - 0.1) p.cz = S.z0 - 0.01;
+  }
+}
+// one-tap 🪜 button: walk to the staircase and glide along it to the other deck
+function cabDeckGlide(p, L, h) {
+  const S = L.st, sx = (S.x0 + S.x1) / 2, up = p.deckTo === 2;
+  const step = (tx, tz, sp) => { const dx = tx - p.cx, dz = tz - p.cz, d = Math.hypot(dx, dz); if (d < 0.1) return true; const v = Math.min(d, sp * h); p.cx += dx / d * v; p.cz += dz / d * v; p.cyaw = Math.atan2(-dx, dz); return false; };
+  if (!p.deckPh) { const ez = up ? S.z0 - 0.6 : S.z1 - 0.1; if (step(sx, ez, 4.5)) p.deckPh = 1; p.cy = cabFloorAt(L, p.cx, p.cz, p.cy || 0); return; }
+  const tz = up ? Math.min(L.z1 - 0.4, S.z1 + 0.45) : S.z0 - 0.8, tx = up ? sx : Math.min(sx, 0.6);
+  if (step(tx, tz, 2.6)) { p.deckTo = 0; p.deckPh = 0; p.csp = 0; }
+  p.cy = cabFloorAt(L, p.cx, p.cz, up ? L.uh : (p.cy || 0)); p.cg = true;
+}
+function cabDeck(p) {
+  if (!p.inCabin) return; const L = cabOf(p).L; if (!L.dd) return;
+  if (p.sit >= 0) { const q = L.seats[p.sit]; p.sit = -1; if (q.up) p.cx = 0; p.cy = q.y || 0; }
+  if (p.deckTo) { p.deckTo = 0; return; }
+  p.deckTo = cabDeckOf(p, L) === 2 ? 1 : 2; p.deckPh = 0; p.cvy = 0; sfx.board();
+  say(p, p.deckTo === 2 ? '🪜 กำลังขึ้นบันไดไปชั้น 2 · VIP Lounge' : '🪜 กำลังลงบันไดไปชั้น 1', 1.8, 'ok');
 }
 function cabSeatedIdx(p) { const n = p.pax.length + (p.foot ? 0 : 0); return Math.min(n, cabOf(p).L.seats.length); }
 function nearPax(p) { const C = cabOf(p), n = cabSeatedIdx(p); let b = -1, bd = 1.9; for (let k = 0; k < n; k++) { const q = C.L.seats[k], d = Math.hypot(q.x - p.cx, q.z - p.cz); if (d < bd) { bd = d; b = k; } } return b; }
-function cabSeat(p) { if (!p.inCabin) return; const C = cabOf(p); if (p.sit >= 0) { const q = C.L.seats[p.sit]; p.sit = -1; p.cx = C.L.per === 1 ? 0.45 : Math.abs(q.x) > 1.2 ? q.s * 0.42 : 0; p.cz = q.z - 0.05; sfx.board(); say(p, '🧍 ลุกขึ้นแล้ว เดินต่อได้เลย', 1.4); return; }
-  let b = 0, bd = 1e9; C.L.seats.forEach((q, k) => { const win = C.L.per === 4 ? Math.abs(q.x) > 1.2 : true, d = Math.hypot(q.x - p.cx, q.z - p.cz) + (win ? 0 : 0.7); if (d < bd) { bd = d; b = k; } }); p.sit = b; p.slk = 0; sfx.board(); say(p, '💺 นั่งดูวิวสบายๆ มองออกหน้าต่างได้เลย! (แตะอีกทีเพื่อลุก)', 2.2, 'ok'); }
+function cabSeat(p) { if (!p.inCabin) return; const C = cabOf(p); if (p.sit >= 0) { const q = C.L.seats[p.sit]; p.sit = -1; p.cx = q.up ? 0 : C.L.per === 1 ? 0.45 : Math.abs(q.x) > 1.2 ? q.s * 0.42 : 0; p.cz = q.z - 0.05; p.cy = q.y || 0; sfx.board(); say(p, '🧍 ลุกขึ้นแล้ว เดินต่อได้เลย', 1.4); return; }
+  let b = -1, bd = 1e9; const dk = cabDeckOf(p, C.L); C.L.seats.forEach((q, k) => { if (C.L.dd && (q.up ? 2 : 1) !== dk) return; const win = C.L.per === 4 ? Math.abs(q.x) > 1.2 : true, d = Math.hypot(q.x - p.cx, q.z - p.cz) + (win ? 0 : 0.7); if (d < bd) { bd = d; b = k; } }); if (b < 0) b = 0; p.sit = b; p.slk = 0; sfx.board(); say(p, '💺 นั่งดูวิวสบายๆ มองออกหน้าต่างได้เลย! (แตะอีกทีเพื่อลุก)', 2.2, 'ok'); }
 function cabGreet(p) { if (!p.inCabin) return; const C = cabOf(p), k = nearPax(p); if (k < 0) { const n = cabSeatedIdx(p); say(p, n ? '👋 เดินเข้าไปใกล้ผู้โดยสารก่อนนะ' : '👋 ยังไม่มีผู้โดยสารบนเครื่อง ลองทักพนักงานต้อนรับดูนะ', 1.8); if (!n && C.att) cabHeart(C, C.att.position.x, 2.3, C.att.position.z); return; }
   const q = C.L.seats[k]; p.wv = G.t + 1.6; p.wvK = k; cabHeart(C, q.x, 2.1, q.z); sfx.ring(3); pop(p, ['👋 สวัสดีค่า!', '😊 หวัดดีครับ!', '💛 ขอบคุณค่ะ!'][k % 3]); }
 function cabHeart(C, x, y, z) { const h = C.hearts.find((o) => o.t <= 0) || C.hearts[0]; h.t = 1.6; h.s.position.set(x, y, z); h.s.visible = true; }
 function cabinCam(c, p, asp, dt) {
   const C = cabOf(p), L = C.L, tall = asp < 0.7; c.aspect = asp; c.clearViewOffset(); c.near = 0.05; c.fov = tall ? 76 : 66;
   const k = Math.min(1, dt * 7), py = p.cy || 0;
-  if (p.sit >= 0) { const q = L.seats[p.sit], s = q.s || 1; c.fov = tall ? 82 : 72; const ox = q.x + s * 0.1, oy = 1.5, oz = q.z - 0.02; c.position.set(ox, oy, oz); const lk = p.slk || 0; c.lookAt(ox + s * 4, oy - 0.25, oz - 1.1 + lk * 2.4); if (lk < -0.9) c.lookAt(ox - s * 2.5 - lk * 1.5, oy - 0.3, oz - 2.2); }
-  else { const cy = p.ccy, pt = 0.3 + clamp(p.camP || 0, -0.25, 0.35) * 0.5, hx = p.cx, hy = py + 1.75, hz = p.cz; let d = tall ? 3.1 : 2.7;
+  if (p.sit >= 0) { const q = L.seats[p.sit], s = q.s || 1; c.fov = tall ? 82 : 72; const ox = q.x + s * 0.1, oy = (q.y || 0) + 1.5, oz = q.z - 0.02; c.position.set(ox, oy, oz); const lk = p.slk || 0; c.lookAt(ox + s * 4, oy - 0.25, oz - 1.1 + lk * 2.4); if (lk < -0.9) c.lookAt(ox - s * 2.5 - lk * 1.5, oy - 0.3, oz - 2.2); }
+  else { const CT = L.dd && ((p.cy || 0) > 0.35) ? L.top : L.ht; const cy = p.ccy, pt = 0.3 + clamp(p.camP || 0, -0.25, 0.35) * 0.5, hx = p.cx, hy = py + 1.75, hz = p.cz; let d = tall ? 3.1 : 2.7;
     const bx = (x) => clamp(x, -L.hw + 0.12, L.hw - 0.12), bz = (z) => clamp(z, L.z0 + 0.12, L.z1 - 0.12);
-    let px = hx - Math.sin(cy) * Math.cos(pt) * d, pz = hz + Math.cos(cy) * Math.cos(pt) * d, pyy = hy + Math.sin(pt) * d; px = bx(px); pz = bz(pz); pyy = Math.min(pyy, L.ht - 0.15);
-    if (Math.hypot(px - hx, pz - hz) < 0.9) pyy = Math.min(L.ht - 0.12, hy + 1.1);
+    let px = hx - Math.sin(cy) * Math.cos(pt) * d, pz = hz + Math.cos(cy) * Math.cos(pt) * d, pyy = hy + Math.sin(pt) * d; px = bx(px); pz = bz(pz); pyy = Math.min(pyy, CT - 0.15);
+    if (Math.hypot(px - hx, pz - hz) < 0.9) pyy = Math.min(CT - 0.12, hy + 1.1);
     // over-the-shoulder: pulled back up to d, but never through the walls / ceiling / floor / cockpit partition
     const fx = Math.sin(cy) * Math.cos(pt), fz = -Math.cos(cy) * Math.cos(pt), fy = -Math.sin(pt); let dd = d;
     const lim = (o, dir, lo, hi) => { if (dir < -1e-4) dd = Math.min(dd, (o - lo) / -dir); else if (dir > 1e-4) dd = Math.min(dd, (hi - o) / dir); };
-    lim(hx, fx, -L.hw + 0.12, L.hw - 0.12); lim(hz, fz, L.z0 + 0.15, L.z1 - 0.15); lim(hy, fy, 0.35, L.ht - 0.18); dd = Math.max(0.2, dd);
-    px = hx - fx * dd; pz = hz - fz * dd; pyy = hy - fy * dd;
+    lim(hx, fx, -L.hw + 0.12, L.hw - 0.12); lim(hz, fz, L.z0 + 0.15, L.z1 - 0.15); lim(hy, fy, (L.dd && (p.cy || 0) > L.uh * 0.45 ? L.uh + 0.35 : 0.35), CT - 0.18); dd = Math.max(0.2, dd);
+    px = hx - fx * dd; pz = hz - fz * dd; pyy = hy - fy * dd; if (L.dd) pyy = clamp(pyy, (py > L.uh * 0.45 ? L.uh + 0.3 : 0.3), CT - 0.15);
     const close = dd < 1.3 ? 1 : 0;
     if (!p.camOk || !C.cp) { C.cp = new THREE.Vector3(px, pyy, pz); p.camOk = true; } C.cp.x = lerp(C.cp.x, px, k); C.cp.y = lerp(C.cp.y, pyy, k); C.cp.z = lerp(C.cp.z, pz, k); C.cp.x = bx(C.cp.x); C.cp.z = bz(C.cp.z);
-    c.position.copy(C.cp); if (close) { c.position.y = Math.min(L.ht - 0.15, c.position.y + 0.55); } c.lookAt(hx + fx * 3, hy + fy * 3 - 0.3, hz + fz * 3); }
+    c.position.copy(C.cp); if (close) { c.position.y = Math.min(CT - 0.15, c.position.y + 0.55); } c.lookAt(hx + fx * 3, hy + fy * 3 - 0.3, hz + fz * 3); }
   c.updateProjectionMatrix(); c.updateMatrixWorld();
 }
 function cabinUpdate(C, p, dt) {
   const L = C.L, t = G.t, n = Math.min(p.pax.length, L.seats.length); C.paxN = n;
   C.pax.forEach((o, k) => { o.visible = k < n && p.sit !== k; if (!o.visible) return; const look = (k * 3 + p.slot + 1) % 10, wv = p.wv > t && (p.wvK === k || Math.abs(p.wvK - k) === 1), pose = wv ? (Math.floor(t * 5) % 2 ? 3 : 4) : 5;
-    o.geometry = personGeo(look, pose); const q = L.seats[k]; o.position.y = Math.sin(t * 2.2 + k) * 0.025; o.rotation.y = Math.sin(t * 0.7 + k * 1.3) * 0.35 + (wv ? -q.s * 0.6 : 0); });
+    o.geometry = personGeo(look, pose); const q = L.seats[k]; o.position.y = (q.y || 0) + Math.sin(t * 2.2 + k) * 0.025; if (q.up && k >= n) o.visible = false; o.rotation.y = Math.sin(t * 0.7 + k * 1.3) * 0.35 + (wv ? -q.s * 0.6 : 0); });
   C.mate.root.position.y = 0.05 + Math.sin(t * 1.7) * 0.02; if (C.att) { C.att.geometry = personGeo(11, Math.floor(t * 3) % 2 && Math.sin(t * 0.5) > 0.3 ? 3 : 0); C.att.rotation.y = Math.PI + Math.sin(t * 0.8) * 0.5; }
   const w = C.me; w.root.visible = p.sit < 0; const q = p.sit >= 0 ? L.seats[p.sit] : null;
-  if (q) { w.root.position.set(q.x, -0.38, q.z + 0.04); w.root.rotation.y = 0; w.legs[0].rotation.x = w.legs[1].rotation.x = -1.45; w.body.position.y = 0; }
+  if (q) { w.root.position.set(q.x, (q.y || 0) - 0.38, q.z + 0.04); w.root.rotation.y = 0; w.legs[0].rotation.x = w.legs[1].rotation.x = -1.45; w.body.position.y = 0; }
   else { w.root.position.set(p.cx, p.cy || 0, p.cz); w.root.rotation.y = -p.cyaw; w.cph = (w.cph || 0) + (p.csp || 0) * dt * 2.2; const a = p.cg ? Math.sin(w.cph) * Math.min(1, (p.csp || 0) / 2.2) * 0.8 : 0.4; w.legs[0].rotation.x = a; w.legs[1].rotation.x = -a; }
   w.gun.visible = false; w.crown.visible = !!p.sv.crown; w.jet.visible = false;
   for (const h of C.hearts) if (h.t > 0) { h.t -= dt; h.s.position.y += dt * 0.5; h.s.material.opacity = clamp(h.t / 0.6, 0, 1); h.s.scale.setScalar(0.55); if (h.t <= 0) h.s.visible = false; }
