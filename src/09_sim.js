@@ -43,7 +43,7 @@ function say(p, m, t, c) { p.msg = m; p.msgT = t || 2; p.msgC = c || ''; }
 function pop(p, t, c) { if (!p.local) return; p.pops.push([t, c || '']); if (p.pops.length > 6) p.pops.shift(); }
 function reward(p, sc, co) { p.score += sc; if (co) { p.sv.co += co; if (p.local) saveS(); } }
 function spawnAt(p, s, k, foot) { p.inCabin = false; p.ap = false; p.sit = -1; p.chute = false; const q = s.park[k % s.park.length]; p.vx = p.vy = p.vz = p.spd = p.thr = p.pitch = p.roll = 0; p.gnd = true; p.dead = 0; p.camOk = false; p.grace = 14; p.tr = []; p.foot = false; p.x = q.x; p.y = s.h; p.z = q.z; p.yaw = q.yaw; refit(p, true); if (foot) { p.cr = { x: q.x, y: s.h, z: q.z, yaw: q.yaw }; p.foot = true; p.x = s.enter.x + (k - 0.5) * 2; p.z = s.enter.z + k * 1.5; p.yaw = s.L.yaw + Math.PI / 2; p.hp = mxHp(p); } }
-function hurt(p, d, by) { if (!p.local || p.dead > 0 || p.grace > 6 || (!armed() && by !== 'fall')) return; p.hp -= d; p.hurtT = 6; p.fl = 0.25; sfx.hit(); if (p.hp <= 0) die(p); }
+function hurt(p, d, by) { if (!p.local || p.dead > 0 || (p.grace > 6 && by !== 'pvp') || (!armed() && by !== 'fall')) return; p.hp -= d; p.hurtT = 6; p.fl = 0.25; sfx.hit(); if (p.hp <= 0) die(p); }
 function die(p) { p.inCabin = false; p.ap = false; p.chute = false; p.hp = 0; p.dead = 3; p.shop = null; explode(p.x, p.y + 1, p.z, p.foot ? 0.6 : 1.6); say(p, '💫 ไม่เป็นไรนะ! กลับมาใหม่ใน 3 วิ', 3, 'bad'); p.vx = p.vy = p.vz = p.spd = 0; if (G.online) netSend({ t: 'boom', x: r2(p.x), y: r2(p.y), z: r2(p.z), k: p.foot ? 0.6 : 1.6 }); }
 
 // ---- parked spare aircraft (shared by everybody) ----
@@ -60,7 +60,7 @@ function exitCraft(p) {
   const wd = Math.min(7, p.M.D.nav[0] * 0.6 + 1.6); let best = null; for (const [a, b] of [[-wd, 0], [wd, 0], [0, -13], [0, 13], [-wd - 4, -4], [wd + 4, -4]]) { const x = p.x + Math.cos(p.yaw) * a - Math.sin(p.yaw) * b, z = p.z + Math.sin(p.yaw) * a + Math.cos(p.yaw) * b, g = W.ground(x, z, p.y + 1, 1.5); if (!blocked(x, g, z) && Math.abs(g - p.y) < 3) { best = [x, g, z]; break; } } if (!best) best = [p.x, p.y + 0.1, p.z];
   p.cr = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; p.chp = p.hp; p.foot = true; p.hp = mxHp(p); p.x = best[0]; p.y = best[1]; p.z = best[2]; p.vx = p.vy = p.vz = p.spd = p.pitch = p.roll = p.thr = 0; p.camOk = false; p.camP = 0; p.tr = []; sfx.board(); say(p, '🔑 ลงเครื่องแล้ว! เดินสำรวจได้เลย', 2.2, 'ok');
 }
-function boardable(p) { if (!p.foot) return null; const c = p.cr; if (c && Math.hypot(c.x - p.x, c.z - p.z) < 15 && Math.abs(c.y - p.y) < 6) return { own: 1, ac: p.ac }; let b = null, d = 13; SPARE.forEach((q, i) => { if (q.f && !q.f.own && armed()) return; const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < d && Math.abs(q.y - p.y) < 6) { d = e; b = { i, ac: q.ac }; } }); return b; }
+function boardable(p) { if (!p.foot) return null; const c = p.cr; if (c && Math.hypot(c.x - p.x, c.z - p.z) < 15 && Math.abs(c.y - p.y) < 6) return { own: 1, ac: p.ac }; let b = null, d = 13; SPARE.forEach((q, i) => { if (q.f && armed() && !fortMine(q.f, p)) return; const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < d && Math.abs(q.y - p.y) < 6) { d = e; b = { i, ac: q.ac }; } }); return b; }
 function board(p) {
   const b = boardable(p); if (!b) { say(p, '🔑 เดินไปใกล้เครื่องบินก่อนนะ', 1.8); sfx.nope(); return; }
   if (!b.own) { const q = SPARE[b.i], c = p.cr, old = p.ac, v = [q.x, q.y, q.z, q.yaw]; setSpare(b.i, [old, c.x, c.y, c.z, c.yaw].map((k, i) => i ? r2(k) : k), true); setCraft(p, q === SPARE[b.i] ? b.ac : b.ac); p.cr = { x: v[0], y: v[1], z: v[2], yaw: v[3] }; p.chp = p.A.hp + p.sv.arm * 30; p.fuel = 100; refit(p, false); while (p.pax.length > p.A.cap) { p.fol.push(p.pax.pop()); } }
@@ -132,7 +132,7 @@ function around(p, dt) {
   p.msgT -= dt; if (p.grace > 0) p.grace -= dt; if (p.fl > 0) p.fl -= dt; for (const k in p.buff) if (p.buff[k] > 0) p.buff[k] -= dt; p.hurtT -= dt; if (p.hurtT <= 0 && p.hp < mxHp(p)) p.hp = Math.min(mxHp(p), p.hp + dt * 5);
   const c = p.foot ? p.cr : p, s = W.siteAt(p.x, p.z), cs = W.siteAt(c.x, c.z), still = p.foot || (p.gnd && p.spd < 5); if (s && s !== p.lastS) { p.lastS = s; if (p.msgT <= 0) say(p, s.fl + ' ยินดีต้อนรับสู่ ' + s.n + ' (' + s.code + ')', 2.2); }
   const inPad = (q) => q && Math.hypot(q.x - p.x, q.z - p.z) < q.r + (p.foot ? 0 : 4) && Math.abs(p.y - (s ? s.h : 10)) < 4; const f = W.fortAt(p.x, p.z);
-  if ((s && inPad(s.pad) || (f && f.own && inPad(f.pad))) && still) { const need = p.hp < mxHp(p) - 1 || p.fuel < 97 || (armed() && (p.am < mxAm(p) || p.amF < mxAmF(p) || p.mi < mxMi(p) || p.nk < mxNk(p))); if (need) resupply(p, armed() ? '🔧 ซ่อม เติมน้ำมัน กระสุน มิสไซล์ เต็ม!' : '🔧 ซ่อมและเติมน้ำมันเต็มแล้ว!'); } else if (s && still) { p.hp = Math.min(mxHp(p), p.hp + dt * 12); p.fuel = Math.min(100, p.fuel + dt * 6); }
+  if ((s && inPad(s.pad) || (f && fortMine(f, p) && inPad(f.pad))) && still) { const need = p.hp < mxHp(p) - 1 || p.fuel < 97 || (armed() && (p.am < mxAm(p) || p.amF < mxAmF(p) || p.mi < mxMi(p) || p.nk < mxNk(p))); if (need) resupply(p, armed() ? '🔧 ซ่อม เติมน้ำมัน กระสุน มิสไซล์ เต็ม!' : '🔧 ซ่อมและเติมน้ำมันเต็มแล้ว!'); } else if (s && still) { p.hp = Math.min(mxHp(p), p.hp + dt * 12); p.fuel = Math.min(100, p.fuel + dt * 6); }
   // passengers
   if (G.gm !== 1) {
     p.pxT = (p.pxT || 0) - dt; const crStill = p.foot || (p.gnd && p.spd < 5);
@@ -143,7 +143,7 @@ function around(p, dt) {
     if (p.foot && p.fol.length && p.cr && Math.hypot(p.cr.x - p.x, p.cr.z - p.z) < 15) loadFol(p);
   }
   // capture an enemy base on foot
-  if (armed()) { const q = f && !f.own ? f : null; if (q && Math.hypot(q.flag.x - p.x, q.flag.z - p.z) < q.flag.r && (p.foot || p.gnd)) { const gd = EN.some((e) => e.ty === 5 && !e.dead && Math.hypot(e.x - q.flag.x, e.z - q.flag.z) < 26); p.cap = (p.cap || 0) + dt / (gd ? 9 : 4.5); if (p.cap >= 1) { p.cap = 0; if (isHost()) capture(q.i, p.slot); else netSend({ t: 'cap', i: q.i, s: p.slot }); } } else p.cap = 0; } else p.cap = 0;
+  if (armed()) { const q = f && fortCapturable(f, p) ? f : null; if (q && Math.hypot(q.flag.x - p.x, q.flag.z - p.z) < q.flag.r && (p.foot || p.gnd)) { const gd = EN.some((e) => e.ty === 5 && !e.dead && Math.hypot(e.x - q.flag.x, e.z - q.flag.z) < 26 && !(isDef(e) && (e.dtm === 2 || !G.pvp || e.dtm === (p.team | 0)))); p.cap = (p.cap || 0) + dt / (gd ? 9 : 4.5) * (p.capHold ? 2.2 : 1); if (p.cap >= 1) { p.cap = 0; if (isHost()) capture(q.i, p.slot); else netSend({ t: 'cap', i: q.i, s: p.slot }); } } else p.cap = 0; } else p.cap = 0;
   // ammo keeps coming back by itself
   if (p.rl > 0) { p.rl -= dt; if (p.rl <= 0) { p.am = mxAm(p); sfx.lock(); } } else if (p.am <= 0) { p.rl = 2; say(p, '🔄 กำลังบรรจุกระสุน...', 1.2); } if (p.rlF > 0) { p.rlF -= dt; if (p.rlF <= 0) { p.amF = mxAmF(p); sfx.lock(); } } else if (p.amF <= 0) p.rlF = 1.4;
   if (p.mi < mxMi(p)) { p.miT += dt; if (p.miT > (p.mi ? 7 : 4)) { p.miT = 0; p.mi++; } } if (p.nk < mxNk(p)) { p.nkT += dt; if (p.nkT > 60) { p.nkT = 0; p.nk++; say(p, '☢️ นิวเคลียร์พร้อมแล้ว!', 1.6); } }
