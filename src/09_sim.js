@@ -37,7 +37,7 @@ function freeM(M) { if (!M) return; scene.remove(M.root); for (const r of M.roto
 function setCraft(p, ac) { freeM(p.M); p.ac = ac; p.A = AIR[ac]; p.M = makeAircraft(ac, p.pl); scene.add(p.M.root); paintP(p); }
 function paintP(p) { p.M.ext.children[0].material = PAINT[p.sv.paint] || AMAT; p.W.crown.visible = !!p.sv.crown; p.W.jet.visible = !!p.sv.jet; }
 function freeP(p) { freeM(p.M); scene.remove(p.W.root, p.sh, p.sh2, p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); }
-const mxAm = (p) => 120 + p.sv.ammo * 40, mxAmF = (p) => 40 + p.sv.ammo * 15, mxMi = (p) => p.A.mi + p.sv.mis * 2, mxHp = (p) => p.foot ? 100 + p.sv.arm * 15 : p.A.hp + p.sv.arm * 30, mxNk = (p) => p.A.c === 1 ? 2 : p.ac === 10 || p.ac === 15 ? 1 : 0;
+const mxAm = (p) => 120 + p.sv.ammo * 40, mxAmF = (p) => 40 + p.sv.ammo * 15, mxMi = (p) => p.A.mi + p.sv.mis * 2, mxHp = (p) => p.foot ? 100 + p.sv.arm * 15 : p.A.hp + p.sv.arm * 30, mxNk = (p) => p.A.c === 1 ? 2 : 1;
 function refit(p, hp) { p.am = mxAm(p); p.amF = mxAmF(p); p.mi = mxMi(p); p.nk = mxNk(p); p.rl = p.rlF = 0; if (hp) { p.hp = mxHp(p); p.chp = p.A.hp + p.sv.arm * 30; p.fuel = 100; } }
 function say(p, m, t, c) { p.msg = m; p.msgT = t || 2; p.msgC = c || ''; }
 function pop(p, t, c) { if (!p.local) return; p.pops.push([t, c || '']); if (p.pops.length > 6) p.pops.shift(); }
@@ -51,7 +51,7 @@ let SPARE = [];
 function mkSpare(q) { const g = new THREE.Group(); g.add(new THREE.Mesh(staticGeo(q.ac), AMAT)); const gl = new THREE.Mesh(acDef(q.ac).gg, GLASS); gl.renderOrder = 3; g.add(gl); g.position.set(q.x, q.y, q.z); g.rotation.y = -q.yaw; scene.add(g); q.g = g; return q; }
 function buildSpares() { clearSpares(); for (const s of W.sites) for (const q of s.spare) SPARE.push(mkSpare({ ac: q.ac, x: q.x, y: s.h, z: q.z, yaw: q.yaw, ch: 0 })); for (const s of W.forts) for (const q of s.spare) SPARE.push(mkSpare({ ac: q.ac, x: q.x, y: s.h, z: q.z, yaw: q.yaw, ch: 0, f: s })); }
 function clearSpares() { for (const q of SPARE) scene.remove(q.g); SPARE = []; }
-function setSpare(i, v, tell) { const q = SPARE[i]; if (!q) return; scene.remove(q.g); Object.assign(q, { ac: ci(v[0], 18), x: +v[1], y: +v[2], z: +v[3], yaw: +v[4], ch: 1 }); mkSpare(q); if (tell && G.online) netSend({ t: 'pk', i, v }); }
+function setSpare(i, v, tell) { const q = SPARE[i]; if (!q) return; scene.remove(q.g); Object.assign(q, { ac: ci(v[0], AIR.length), x: +v[1], y: +v[2], z: +v[3], yaw: +v[4], ch: 1 }); mkSpare(q); if (tell && G.online) netSend({ t: 'pk', i, v }); }
 
 // ---- step out / board ----
 function canExit(p) { return !p.foot && p.gnd && p.spd < 9 && p.dead <= 0; }
