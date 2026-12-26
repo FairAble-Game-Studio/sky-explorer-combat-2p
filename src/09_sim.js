@@ -83,7 +83,7 @@ function stepFly(p, h) {
     if (p.gnd) {
       if (tgt > p.spd) p.spd += Math.min(tgt - p.spd, A.acc * 1.5 * (0.62 + 0.38 * clamp(p.spd / Math.max(1, Math.max(42, A.v * 0.45)), 0, 1)) * h * (I.boost ? 1.5 : 1)); else p.spd -= Math.min(p.spd - tgt, (p.thr < 0.05 ? (W.siteAt(p.x, p.z) || {}).cv ? 60 : 24 : 9) * h); let rev = 0; if (p.thr < 0.02 && I.dn && p.spd < 1) rev = -5;
       p.yaw += I.x * h * (1.25 - clamp(p.spd / V, 0, 0.75)); const k = p.spd + rev, f = pl ? 1 : 1; p.vx = Math.sin(p.yaw) * k; p.vz = -Math.cos(p.yaw) * k; p.vy = 0; p.roll = lerp(p.roll, 0, h * 6);
-      const vr = Math.max(42, A.v * 0.45), agile = A.c === 1 || A.a >= 1.2, rotP = agile ? 0.24 : 0.2;
+      const vr = Math.max(42, A.v * 0.45), agile = A.c === 1 || A.a >= 1.2, rotP = agile ? 0.18 : 0.15;
       const pull = I.y > 0.12, autoR = (I.up || I.boost) && p.spd > vr * 1.15, rotating = p.spd >= vr && (pull || autoR);
       p.pitch = lerp(p.pitch, rotating ? rotP * clamp((p.spd - vr * 0.92) / (vr * 0.2), 0.35, 1) : 0, Math.min(1, h * (rotating ? 1.5 : 5))); // smooth nose-up rotation on the wheels
       if (p.spd > V * 0.35 && p.thr > 0.3 && !p.toRoll) { p.toRoll = 1; say(p, '🛫 เร่งเครื่องบนรันเวย์...', 1.6); }
@@ -96,12 +96,14 @@ function stepFly(p, h) {
       else { p.pitch = clamp(p.pitch + I.y * 1.1 * A.a * h - (Math.abs(p.roll) > 1.2 ? 0.2 * h : 0), -1.25, 1.25); p.roll = wrapA(p.roll + I.x * 2.0 * A.a * h); p.yaw += Math.sin(p.roll) * 0.9 * A.a * h; }
       const st = clamp((p.spd - A.v * 0.2) / (A.v * 0.09), 0, 1); let vy = lerp(-13, p.spd * Math.sin(p.pitch), st) - (p.thr < 0.12 && !I.boost ? 4 : 0); if (ez) { if (low2 < 26 && p.air > 1.5) vy = Math.max(vy, -1.6 - low2 * 0.32); if (p.y > CEIL - 120 && vy > 0) vy *= clamp((CEIL - p.y) / 120, 0, 1); } p.stall = !ez && st < 0.6;
       if (p.toCl) { // VG-27: silky initial climb, gentle diagonal like the AI airliners
-        const agile2 = A.c === 1 || A.a >= 1.2, maxP = agile2 ? 0.38 : 0.32, base = agile2 ? 0.25 : 0.21;
+        const agile2 = A.c === 1 || A.a >= 1.2, maxP = agile2 ? 0.24 : 0.2, base = agile2 ? 0.2 : 0.16;
         let want;
-        if (I.y > 0.12) want = Math.min(maxP, Math.max(base, I.y * 0.72)); else if (I.y < -0.12) want = Math.max(-0.2, I.y * 0.5); else if (low2 > 45 && !(I.up || I.boost)) want = 0.04; else want = base;
-        const rate = (agile2 ? 0.5 : 0.36) * h; p.pitch += clamp(want - p.pitch, -rate, rate);
+        if (I.y > 0.12) want = Math.min(maxP, Math.max(base, base + (I.y - 0.12) * 0.08)); else if (I.y < -0.12) want = Math.max(-0.2, I.y * 0.5); else if (low2 > 45 && !(I.up || I.boost)) want = 0.04; else want = base;
+        const kE = 1 - Math.exp(-h * 1.4); p.pitch += (want - p.pitch) * kE; // gentle exponential ease, no snap
         if (p.pitch > maxP) p.pitch = lerp(p.pitch, maxP, Math.min(1, h * 3));
-        vy = p.spd * Math.sin(Math.max(p.pitch, -0.2)); if (low2 < 3 && vy < 0.5) vy = 0.5;
+        vy = p.spd * Math.sin(Math.max(p.pitch, -0.2));
+        const vyCap = (agile2 ? 16 : 13) + clamp(low2 / 40, 0, 1) * (agile2 ? 6 : 5); // initial climb stays gentle (airliner ~10-15 m/s, fighter ~14-18)
+        if (vy > vyCap) vy = vyCap; if (low2 < 3 && vy < 0.5) vy = 0.5;
         if (!p.toUp && low2 > 8) { p.toUp = 1; say(p, '☁️ กำลังไต่ระดับความสูง!', 1.8, 'ok'); }
         if (low2 > 150 || p.air > 16 || (I.y < -0.12 && low2 > 20)) { p.toCl = 0; }
       }
